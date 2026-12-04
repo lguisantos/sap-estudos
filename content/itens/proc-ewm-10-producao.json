@@ -1,0 +1,177 @@
+{
+  "id": "proc-ewm-10-producao",
+  "tipo": "processo",
+  "trilha": "funcional",
+  "modulo": "EWM",
+  "ordem": 10,
+  "publicado": "2026-12-04",
+  "area": "Abastecimento da produção (EWM-PS)",
+  "curto": "Abastecimento da produção",
+  "nivel": "intermediário",
+  "titulo": "Abastecimento da produção (área de abastecimento, PSA)",
+  "resumo": "Na fábrica, a linha de produção puxa componentes do armazém o tempo todo. O EWM leva esses componentes até a área de abastecimento da produção (PSA, production supply area), registra o consumo e depois recebe o produto acabado. O gatilho é a ordem de produção liberada no PP, que gera no EWM a solicitação de material para produção (PMR). Vale para o EWM embarcado (PP e EWM no mesmo S/4HANA) e para o descentralizado (com interface).",
+  "quando": [
+    "Fábricas que abastecem linhas de montagem a partir do armazém controlado pelo EWM.",
+    "Componentes por ordem (pick parts), por várias ordens (release order parts) ou contínuos em caixas/kanban (crate parts).",
+    "Recebimento do produto acabado da produção direto no armazém."
+  ],
+  "prerequisitos": [
+    "Ordem de produção (PP) com componentes e PSA informada (mestre de material ou lista técnica).",
+    "PSA criada no EWM e posições atribuídas a ela, com método de abastecimento por ordem ou entre ordens.",
+    "Indicador de método de abastecimento do componente (pick parts, release order parts, crate parts).",
+    "Estoque dos componentes disponível no armazém EWM."
+  ],
+  "fluxo": [
+    {
+      "titulo": "Liberar a ordem de produção",
+      "papel": "Planejador de produção",
+      "transacao": "CO02",
+      "descricao": "A ordem precisa estar ao menos parcialmente liberada para que o abastecimento comece.",
+      "detalhes": [
+        "Na liberação, os componentes de pick parts geram necessidade de abastecimento na PSA da ordem.",
+        "Release order parts e crate parts podem ser abastecidos para várias ordens de uma vez."
+      ],
+      "resultado": "Ordem liberada com componentes e PSA definidos.",
+      "exemplo": "Ordem 1000234: 500 frascos de creme; componentes: 500 frascos vazios, 500 tampas, 75 kg de base."
+    },
+    {
+      "titulo": "Gerar a solicitação de material (PMR)",
+      "papel": "Sistema EWM",
+      "transacao": "/SCWM/PMR",
+      "descricao": "O EWM cria automaticamente a solicitação de material para produção, o documento que pede o abastecimento.",
+      "detalhes": [
+        "Com PMR, cada posição só pode estar atribuída a uma PSA.",
+        "A PMR mostra o que já foi abastecido, consumido e devolvido por item."
+      ],
+      "resultado": "PMR criada com os componentes a abastecer.",
+      "exemplo": "PMR 600000781 com 3 itens para a PSA LINHA01."
+    },
+    {
+      "titulo": "Criar tarefas de abastecimento",
+      "papel": "Supervisor de armazém",
+      "transacao": "/SCWM/PMR · /SCWM/MON",
+      "descricao": "A partir da PMR, o EWM cria tarefas de depósito para levar os componentes das posições de armazenagem até as posições da PSA.",
+      "detalhes": [
+        "As tarefas entram em ordens de depósito e filas, como qualquer separação.",
+        "Pode-se abastecer com antecedência (por turno) ou na hora (just in time)."
+      ],
+      "resultado": "Tarefas de abastecimento nas filas dos operadores.",
+      "exemplo": "3 tarefas na fila ABAST-PRD, ordem de depósito 1000611."
+    },
+    {
+      "titulo": "Levar os componentes até a PSA",
+      "papel": "Operador de armazém",
+      "transacao": "/SCWM/RFUI",
+      "descricao": "O operador separa e entrega os componentes na posição da PSA, confirmando no coletor.",
+      "detalhes": [
+        "O estoque continua no EWM, agora na posição da PSA, pronto para consumo.",
+        "Crate parts são repostos por caixa cheia quando a linha pede (kanban)."
+      ],
+      "resultado": "Componentes na PSA, ainda em estoque.",
+      "exemplo": "500 frascos, 500 tampas e 75 kg de base na posição LINHA01-01."
+    },
+    {
+      "titulo": "Lançar o consumo na produção",
+      "papel": "Operador de produção",
+      "transacao": "CO11N",
+      "descricao": "A confirmação da ordem (ou o backflush) baixa os componentes da PSA com saída de mercadorias para a ordem.",
+      "detalhes": [
+        "A saída é feita no EWM a partir da posição da PSA e reflete no MM como consumo para a ordem (movimento 261).",
+        "Sobras podem voltar ao armazém com devolução; o EWM lança a saída da PSA e a entrada na posição de armazenagem."
+      ],
+      "resultado": "Componentes consumidos e custo lançado na ordem.",
+      "exemplo": "Consumo de 495 frascos (5 quebrados viram refugo) e 74 kg de base."
+    },
+    {
+      "titulo": "Receber o produto acabado",
+      "papel": "Operador de armazém",
+      "transacao": "/SCWM/PRDI",
+      "descricao": "A entrada do produto acabado da ordem é recebida no EWM e armazenada pelas estratégias normais.",
+      "detalhes": [
+        "No embarcado, a confirmação da ordem pode criar a remessa de entrada de produção no EWM.",
+        "O estoque entra no MM com movimento de entrada da ordem (101) e segue armazenagem e, se preciso, inspeção."
+      ],
+      "resultado": "Produto acabado no estoque do armazém.",
+      "exemplo": "495 frascos de creme armazenados no tipo 0010."
+    }
+  ],
+  "documentos": [
+    { "nome": "Ordem de produção", "tabelas": "AUFK · AFKO · AFPO · RESB", "descricao": "Ordem do PP com componentes (reservas) e PSA.", "exemplo": "1000234" },
+    { "nome": "Solicitação de material para produção (PMR)", "tabelas": "/SCDL/DB_PROCH_O · /SCDL/DB_PROCI_O", "descricao": "Documento do EWM que pede o abastecimento da PSA.", "exemplo": "600000781" },
+    { "nome": "Tarefas de depósito de abastecimento", "tabelas": "/SCWM/ORDIM_O · /SCWM/ORDIM_C", "descricao": "Movimentos do armazém até a PSA.", "exemplo": "Ordem de depósito 1000611" },
+    { "nome": "Documentos de material (consumo e entrada)", "tabelas": "MATDOC", "descricao": "Consumo 261 dos componentes e entrada 101 do acabado.", "exemplo": "4900012345" }
+  ],
+  "conceitos": [
+    { "termo": "PSA (área de abastecimento da produção)", "explicacao": "Área na produção ou no armazém onde os componentes ficam à disposição da linha. Tem uma ou mais posições." },
+    { "termo": "Pick parts", "explicacao": "Componentes abastecidos na quantidade exata de uma ordem." },
+    { "termo": "Release order parts", "explicacao": "Componentes abastecidos para várias ordens de uma vez (abastecimento entre ordens)." },
+    { "termo": "Crate parts", "explicacao": "Componentes de uso contínuo, independentes de ordem, repostos por caixa; kanban é o método típico." },
+    { "termo": "PMR", "explicacao": "Solicitação de material para produção: documento do EWM gerado pela ordem liberada." }
+  ],
+  "transacoes": [
+    { "codigo": "CO01 / CO02", "descricao": "Criar e liberar ordem de produção" },
+    { "codigo": "/SCWM/PMR", "descricao": "Processar solicitação de material para produção" },
+    { "codigo": "Assign Bin to PSA – Warehouse", "descricao": "Atribuir posições à PSA e definir o método (por ordem ou entre ordens)" },
+    { "codigo": "/SCWM/RFUI", "descricao": "Executar o abastecimento no coletor" },
+    { "codigo": "CO11N", "descricao": "Confirmar a ordem e lançar consumo" },
+    { "codigo": "/SCWM/MON", "descricao": "Acompanhar PMR, tarefas e estoque na PSA" }
+  ],
+  "configuracao": [
+    { "item": "Criar a PSA e ligar ao centro", "onde": "SPRO › EWM › Processos interdepartamentais › Abastecimento da produção", "explicacao": "A PSA do PP precisa existir também no EWM para a PMR ser criada." },
+    { "item": "Atribuir posições à PSA", "onde": "Assign Bin to PSA – Warehouse", "explicacao": "Define onde o componente é entregue e se o abastecimento é por ordem ou entre ordens." },
+    { "item": "Método de abastecimento do componente", "onde": "Mestre de material (visão MRP/produção) ou lista técnica", "explicacao": "Diz se o componente é pick part, release order part ou crate part." },
+    { "item": "Tipo de processo de depósito para abastecimento", "onde": "SPRO › EWM › Processos interdepartamentais › Tarefas de depósito", "explicacao": "Controla as tarefas de abastecimento e a fila em que entram." }
+  ],
+  "integracao": [
+    { "com": "PP", "explicacao": "A liberação da ordem gera a PMR; a confirmação baixa os componentes da PSA e dá entrada no acabado." },
+    { "com": "MM", "explicacao": "Consumo (261) e entrada (101) geram documentos em MATDOC e valores no Universal Journal." },
+    { "com": "QM", "explicacao": "O produto acabado pode entrar em inspeção antes de ficar livre, como no recebimento de compras." }
+  ],
+  "variantes": [
+    { "nome": "Kanban (crate parts)", "explicacao": "A linha sinaliza caixa vazia e o EWM cria a reposição, sem ordem específica." },
+    { "nome": "Abastecimento entre ordens", "explicacao": "Release order parts para várias ordens do turno numa só entrega." },
+    { "nome": "Devolução de sobras", "explicacao": "Componentes não usados voltam da PSA para o armazém." }
+  ],
+  "caso": {
+    "titulo": "Linha de envase de creme",
+    "contexto": "A fábrica (EWM embarcado, centro SP01) envasa 500 frascos de creme por turno na linha 01 (PSA LINHA01). Frascos e tampas são pick parts; etiquetas são crate parts em kanban.",
+    "passos": [
+      "O planejador libera a ordem 1000234 às 6h; o EWM cria a PMR 600000781 com frascos, tampas e base.",
+      "O supervisor cria as tarefas a partir da PMR; elas entram na fila ABAST-PRD.",
+      "Às 6h40 o operador entrega 500 frascos, 500 tampas e 75 kg de base na posição LINHA01-01.",
+      "Durante o turno, a linha esvazia duas caixas de etiquetas; o kanban cria duas reposições automáticas.",
+      "Às 14h a produção confirma 495 frascos na CO11N: consumo de 495 frascos e tampas, 74 kg de base; 5 frascos quebrados como refugo.",
+      "As sobras (5 tampas e 1 kg de base) voltam ao armazém, e os 495 frascos de creme entram por remessa de produção e são armazenados."
+    ]
+  },
+  "armadilhas": [
+    "PSA criada no PP mas não no EWM: a ordem libera, mas nenhuma PMR é gerada.",
+    "Posição atribuída a mais de uma PSA trabalhando com PMR: o sistema não permite.",
+    "Abastecer antes de liberar a ordem: sem liberação não há PMR.",
+    "Esquecer as devoluções: sobras ficam na PSA indefinidamente e o inventário diverge."
+  ],
+  "fixacao": {
+    "pergunta": "Qual a diferença entre pick parts, release order parts e crate parts?",
+    "resposta": "Pick parts são abastecidos na quantidade exata de uma ordem; release order parts são abastecidos para várias ordens de uma vez; crate parts são de uso contínuo, independentes de ordem, repostos por caixa (kanban)."
+  },
+  "links": [
+    { "id": "proc-ewm-09-qualidade", "motivo": "Etapa anterior: inspeção de qualidade, que também vale para o acabado." },
+    { "id": "proc-ewm-07-reabastecimento", "motivo": "Reabastecimento de posições, mecanismo parecido com o kanban." },
+    { "id": "guia-ewm-tarefas-ordens", "motivo": "Tarefas, ordens e filas usadas no abastecimento." },
+    { "id": "guia-ewm-integracao", "motivo": "Reflexo dos movimentos do EWM no MM." },
+    { "id": "proc-mm-10-movimentos", "motivo": "Consumo 261 e entrada 101 do MM." },
+    { "id": "base-pp", "motivo": "Fundamentos da ordem de produção." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Production Supply Area (PSA), EWM", "url": "https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT/3d97bec9bf1649099384bb8167df3cf2/8969c21268d2466985f0c810fae7e9a8.html" },
+    { "titulo": "SAP Help – Production Supply Area (PSA), S/4HANA", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/9832125c23154a179bfa1784cdc9577a/8969c21268d2466985f0c810fae7e9a8.html" },
+    { "titulo": "SAP Help – Staging of EWM Parts", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/2d95c3180a974e0aad07556ee4d28e94/df7c0353a3442418e10000000a4450e5.html" },
+    { "titulo": "SAP Support Content – Production Supply / Consumption Posting", "url": "https://help.sap.com/docs/SUPPORT_CONTENT/sewm/5097126974.html" },
+    { "titulo": "SAP Help – Integration of Production Supply (PP) in EWM", "url": "https://help.sap.com/doc/saphelp_scm700_ehp02/7.0.2/en-US/25/2245dc92d247eeb7054b9bd58fc026/content.htm?no_cache=true" }
+  ],
+  "destaques_s4hana": [
+    "No EWM embarcado, PP e EWM estão no mesmo sistema: a liberação da ordem gera a PMR sem interface.",
+    "A PMR substitui a ordem de transferência de abastecimento do WM clássico (que não evolui no S/4HANA).",
+    "Consumo e entrada do acabado caem em MATDOC e no Universal Journal, com custo da ordem atualizado na hora."
+  ]
+}

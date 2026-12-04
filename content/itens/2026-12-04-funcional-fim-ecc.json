@@ -1,0 +1,87 @@
+{
+  "id": "2026-12-04-funcional-fim-ecc",
+  "tipo": "semanal",
+  "trilha": "funcional",
+  "area": "Projetos (ECC → S/4HANA)",
+  "titulo": "Fim da manutenção do ECC: os prazos de 2027 e 2030 e o que isso significa para projetos",
+  "curto": "Fim da manutenção do ECC",
+  "publicado": "2026-12-04",
+  "nivel": "básico",
+  "resumo": "Falta pouco mais de um ano para o fim da manutenção padrão do SAP ERP 6.0 (ECC) nos pacotes de melhoria 6 a 8, em 31/12/2027. Isso explica a avalanche de projetos de migração para S/4HANA e a procura por consultores funcionais que conheçam os dois mundos. Esta edição organiza os prazos confirmados pela SAP, o que ainda é incerto e por que conhecer as diferenças ECC × S/4HANA (que aparecem em todos os temas da trilha) vale ouro no mercado.",
+  "conceitos": [
+    { "termo": "Manutenção padrão (mainstream)", "explicacao": "Período em que a SAP entrega correções, atualizações legais e suporte dentro do contrato normal. Para ECC com EHP 6 a 8 vai até 31/12/2027." },
+    { "termo": "Manutenção estendida", "explicacao": "Fase opcional de 2028 a 2030, paga à parte (acréscimo de 2 pontos percentuais sobre a base de manutenção, segundo as fontes). Pensada como ponte para quem não termina a migração a tempo." },
+    { "termo": "Manutenção específica do cliente", "explicacao": "Depois da manutenção padrão sem contratar a estendida: suporte limitado, sem novas correções legais. EHP 0 a 5 já estão nessa fase desde 2026." },
+    { "termo": "Brownfield, greenfield e seletivo", "explicacao": "Caminhos de migração: converter o sistema atual (brownfield), implantar do zero (greenfield) ou migrar seletivamente dados e processos." },
+    { "termo": "RISE with SAP", "explicacao": "Oferta da SAP que junta licença de S/4HANA Cloud (private ou public), infraestrutura e serviços. Algumas opções de transição estendida estão ligadas a ela." }
+  ],
+  "transacoes": [
+    { "codigo": "Readiness Check", "descricao": "Relatório da SAP que analisa o ECC e lista o que muda na conversão" },
+    { "codigo": "Simplification Item Catalog", "descricao": "Catálogo das mudanças funcionais do S/4HANA por área" },
+    { "codigo": "ATC (variante S/4HANA readiness)", "descricao": "Verificar código Z contra as simplificações" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "hierarquia",
+      "titulo": "Linha do tempo do ECC (EHP 6 a 8)",
+      "legenda": "2027 e 2030 são confirmados pela SAP; a opção de 2033 depende de condições que não confirmamos em fonte oficial.",
+      "raiz": {
+        "nome": "SAP ERP 6.0 (ECC)", "sub": "EHP 6 a 8",
+        "filhos": [
+          { "nome": "Até 31/12/2027", "sub": "manutenção padrão" },
+          { "nome": "2028 a 2030", "sub": "estendida, paga à parte", "filhos": [ { "nome": "Pedido até o 3º tri de 2027", "sub": "recomendação da SAP" } ] },
+          { "nome": "Depois de 2030", "sub": "específica do cliente", "filhos": [ { "nome": "Opção até 2033", "sub": "ligada ao RISE — confirmar" } ] }
+        ]
+      }
+    },
+    {
+      "tipo": "fluxo",
+      "titulo": "Primeiros passos de uma migração",
+      "legenda": "O consultor funcional entra cedo: análise de processos e das simplificações por módulo.",
+      "passos": [
+        { "titulo": "Rodar o Readiness Check no ECC", "papel": "Basis / arquiteto", "transacao": "Readiness Check" },
+        { "titulo": "Ler simplificações por módulo (MM, SD)", "papel": "Consultor funcional", "transacao": "Simplification Catalog" },
+        { "titulo": "Decidir brownfield, greenfield ou seletivo", "papel": "Gestão do projeto", "transacao": "roadmap" },
+        { "titulo": "Analisar código Z", "papel": "Desenvolvedor ABAP", "transacao": "ATC" },
+        { "titulo": "Planejar BP, MATDOC e crédito", "papel": "Consultor funcional", "transacao": "plano de conversão" }
+      ]
+    }
+  ],
+  "caso": {
+    "titulo": "Distribuidora com ECC EHP 7 decidindo o caminho",
+    "contexto": "Uma distribuidora usa ECC 6.0 EHP 7 com MM, SD e WM clássico. A diretoria quer saber se precisa correr para 2027 ou se pode esperar.",
+    "passos": [
+      "Confirmar a versão: EHP 7 está no grupo com manutenção padrão até 31/12/2027.",
+      "Avaliar a manutenção estendida até 2030 como ponte (custo adicional) e anotar que o pedido deve ser feito até o 3º trimestre de 2027.",
+      "Rodar o Readiness Check: aparecem itens de simplificação como Business Partner obrigatório, MATDOC, novo Credit Management e fim do WM clássico (substituído por EWM).",
+      "Decidir por brownfield para manter histórico, com projeto de 18 meses começando em 2027, e usar a estendida só se houver atraso.",
+      "Montar o plano funcional: conversão de clientes e fornecedores em BP, revisão de relatórios que leem tabelas antigas de estoque e o projeto de EWM embarcado."
+    ]
+  },
+  "armadilhas": [
+    "Tratar 2033 como prazo garantido: as condições dependem de contrato (RISE) e não foram confirmadas em página oficial da SAP nas fontes desta edição.",
+    "Esquecer que EHP 0 a 5 já estão fora da manutenção padrão: quem está nelas já corre risco hoje.",
+    "Achar que migrar é só técnico: BP, MATDOC, crédito e EWM mudam processos e exigem consultor funcional desde o início."
+  ],
+  "fixacao": {
+    "pergunta": "Até quando vai a manutenção padrão do ECC 6.0 com EHP 6 a 8 e qual a opção depois disso?",
+    "resposta": "Até 31/12/2027. Depois, a manutenção estendida opcional e paga até 31/12/2030; sem ela, o sistema cai em manutenção específica do cliente."
+  },
+  "novidades": [
+    { "titulo": "Prazos de manutenção do SAP ERP 6.0", "resumo": "Blog da SAP: manutenção padrão do ECC com EHP 6 a 8 até o fim de 2027 e fase estendida opcional até 31/12/2030, com recomendação de concluir o pedido até o 3º trimestre de 2027.", "fonte": "SAP Community (blog da SAP)", "url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/maintenance-timelines-for-sap-erp-6-0/ba-p/13524564" },
+    { "titulo": "EHP 0 a 5 já fora da manutenção padrão", "resumo": "Fontes de mercado informam que a manutenção padrão dessas versões terminou em 31/12/2025.", "fonte": "ERP Research", "url": "https://www.erpresearch.com/en-us/blog/sap-ecc-6.0-end-of-support" },
+    { "titulo": "Opção até 2033: fontes divergem", "resumo": "Alguns materiais descrevem uma opção de rodar o ECC até 2033 ligada a RISE e à edição privada; outros dizem que não se trata de extensão. Não confirmamos em página oficial da SAP.", "fonte": "ERP-Pilot", "url": "https://www.erp-pilot.com/erp/sap-ecc-end-of-life" }
+  ],
+  "links": [
+    { "id": "base-visao", "motivo": "Visão geral do S/4HANA e do que mudou em relação ao ECC." },
+    { "id": "base-projeto", "motivo": "Como um projeto SAP é organizado." },
+    { "id": "guia-ewm-visao-geral", "motivo": "O WM clássico não evolui no S/4HANA; EWM é o caminho." },
+    { "id": "2026-11-27-tecnico-clean-core-niveis", "motivo": "Na migração, o código Z precisa ser revisto à luz do clean core." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Community – Maintenance Timelines for SAP ERP 6.0", "url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/maintenance-timelines-for-sap-erp-6-0/ba-p/13524564" },
+    { "titulo": "ERP Research – SAP ECC 6.0 End of Support: 2027 & 2030", "url": "https://www.erpresearch.com/en-us/blog/sap-ecc-6.0-end-of-support" },
+    { "titulo": "ERP-Pilot – SAP ECC End of Life: 2027, 2030 or 2033?", "url": "https://www.erp-pilot.com/erp/sap-ecc-end-of-life" },
+    { "titulo": "Talan – SAP ECC End of Life: What Changes After 2030", "url": "https://www.talan.com/global/en/sap-ecc-end-of-life" }
+  ]
+}

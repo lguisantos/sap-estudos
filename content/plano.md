@@ -16,7 +16,7 @@ temas novos quando o mercado trouxer algo relevante.
 - [ ] Advanced ATP e gestão de disponibilidade em vendas
 - [ ] Gestão de armazém: EWM embarcado x decentralizado
 - [ ] RISE with SAP e GROW with SAP: modelos de contratação e impacto em projetos
-- [ ] Fim da manutenção do ECC: prazos e caminhos de migração
+- [x] Fim da manutenção do ECC: prazos e caminhos de migração (2026-12-04)
 - [ ] Signavio e mineração de processos no fit-to-standard
 - [ ] Ariba e integração de compras com o S/4HANA
 
@@ -35,11 +35,11 @@ temas novos quando o mercado trouxer algo relevante.
 
 ## Processos por módulo
 Publicados em 2026-10-30: MM (16) e SD (15). Próximos candidatos:
-- [ ] MM: compra de serviços com folha de registro de serviço (lean services)
+- [x] MM: compra de serviços com folha de registro de serviço (lean services) — guia-mm-servicos (2026-12-04)
 - [ ] MM: avaliação de material, reavaliação de preço e Material Ledger (conceito coberto no guia-mm-avaliacao em 2026-11-20; falta o processo de fechamento com custo real)
 - [ ] MM: cockpit de compras centralizadas (Central Procurement)
 - [ ] SD: determinação de mensagens (Output Management com BRF+)
-- [ ] SD: faturamento intercompany
+- [x] SD: faturamento intercompany — guia-sd-intercompany (2026-12-04); falta detalhar a solução fiscal brasileira entre CNPJs
 - [ ] SD: acordos de bônus com contratos de condição (Settlement Management)
 - [ ] FI e CO: mesmos moldes, quando os de MM e SD estiverem revisados
 
@@ -52,3 +52,4 @@ ondas, reabastecimento, inventário). As 8 etapas "em breve" estão no `trilhas.
 ## Etapas das trilhas publicadas
 - 2026-11-20: guia-mm-avaliacao (MM), guia-sd-determinacoes (SD), guia-ewm-tarefas-ordens (EWM).
 - 2026-11-27: guia-mm-fechamento (MM), guia-sd-fechamento (SD), proc-ewm-09-qualidade (EWM).
+- 2026-12-04: guia-mm-servicos (MM), guia-sd-intercompany (SD), proc-ewm-10-producao (EWM).

@@ -1,0 +1,105 @@
+{
+  "id": "guia-sd-intercompany",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "SD",
+  "area": "Vendas entre empresas (SD-IC)",
+  "titulo": "Venda entre empresas do grupo (intercompany)",
+  "curto": "Venda intercompany",
+  "publicado": "2026-12-04",
+  "nivel": "avançado",
+  "resumo": "Em grupos com várias empresas é comum a empresa que vende ao cliente não ter o estoque: a mercadoria sai do centro de outra empresa do grupo. A venda intercompany resolve isso num fluxo só: a ordem é criada na empresa vendedora, a remessa sai do centro da empresa fornecedora, a vendedora fatura o cliente e a fornecedora emite uma fatura interna para a vendedora. Entender os dois lados (venda ao cliente e compra entre empresas) é essencial em qualquer projeto de grupo.",
+  "conceitos": [
+    { "termo": "Empresa vendedora", "explicacao": "Dona da organização de vendas que recebe o pedido do cliente e emite a fatura para ele. Ex.: empresa 1000, org. de vendas 1000." },
+    { "termo": "Empresa fornecedora", "explicacao": "Dona do centro de onde sai a mercadoria. Ex.: empresa 2000, centro 2001. É ela que baixa o estoque e emite a fatura interna." },
+    { "termo": "Cliente interno", "explicacao": "Cliente cadastrado na empresa fornecedora que representa a empresa vendedora. É atribuído à organização de vendas no Customizing e recebe a fatura interna." },
+    { "termo": "Fatura interna (IV)", "explicacao": "Tipo de faturamento IV, emitido pela empresa fornecedora contra a vendedora, com preços de condições específicas de intercompany. A vendedora lança como fatura de fornecedor." },
+    { "termo": "Condições de intercompany", "explicacao": "Condições do procedimento de preço marcadas como de faturamento interno (ex.: PI02, percentual). Na ordem ao cliente aparecem só como valor estatístico (custo para a vendedora); na fatura IV viram o preço." },
+    { "termo": "Advanced Intercompany Sales", "explicacao": "Variante mais nova do S/4HANA que usa o tipo de faturamento IV2 e fatura automaticamente o pagador interno atribuído à organização de vendas." },
+    { "termo": "Atribuição centro × org. de vendas", "explicacao": "Para vender a partir de um centro de outra empresa, o centro precisa estar atribuído à combinação org. de vendas/canal da empresa vendedora." }
+  ],
+  "transacoes": [
+    { "codigo": "VA01", "descricao": "Ordem do cliente na empresa vendedora, com centro da empresa fornecedora" },
+    { "codigo": "VL01N / VL02N", "descricao": "Remessa e saída de mercadorias no centro da fornecedora" },
+    { "codigo": "VF01 / VF04", "descricao": "Fatura ao cliente (F2) e fatura interna (IV)" },
+    { "codigo": "MIRO", "descricao": "Lançamento da fatura interna na empresa vendedora (ou automático por EDI)" },
+    { "codigo": "OVV9", "descricao": "Atribuir centros a org. de vendas/canal" },
+    { "codigo": "SPRO › Vendas › Faturamento › Faturamento intercompany", "descricao": "Tipo IV por tipo de ordem e cliente interno por org. de vendas" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Venda intercompany ponta a ponta",
+      "legenda": "Duas faturas saem da mesma remessa: F2 ao cliente (vendedora) e IV interna (fornecedora).",
+      "passos": [
+        { "titulo": "Ordem do cliente com centro da 2000", "papel": "Vendas empresa 1000", "transacao": "VA01" },
+        { "titulo": "Remessa e saída no centro 2001", "papel": "Expedição empresa 2000", "transacao": "VL01N" },
+        { "titulo": "Fatura F2 ao cliente", "papel": "Vendas empresa 1000", "transacao": "VF01" },
+        { "titulo": "Fatura interna IV para a 1000", "papel": "Faturamento empresa 2000", "transacao": "VF01" },
+        { "titulo": "Lançar a IV como fatura de fornecedor", "papel": "Contas a pagar 1000", "transacao": "MIRO" }
+      ]
+    },
+    {
+      "tipo": "hierarquia",
+      "titulo": "Quem é dono de quê",
+      "legenda": "A venda é da 1000, o estoque é da 2000.",
+      "raiz": {
+        "nome": "Grupo Alfa", "sub": "duas empresas",
+        "filhos": [
+          { "nome": "Empresa 1000", "sub": "vendedora", "filhos": [
+            { "nome": "Org. de vendas 1000", "sub": "fatura o cliente" },
+            { "nome": "Fornecedor interno 2000", "sub": "recebe a IV" }
+          ] },
+          { "nome": "Empresa 2000", "sub": "fornecedora", "filhos": [
+            { "nome": "Centro 2001", "sub": "estoque e saída" },
+            { "nome": "Cliente interno 1000", "sub": "pagador da IV" }
+          ] }
+        ]
+      }
+    }
+  ],
+  "caso": {
+    "titulo": "Grupo de cosméticos com fábrica e distribuidora",
+    "contexto": "A distribuidora (empresa 1000) vende ao cliente C100 200 caixas de shampoo a R$ 50,00 (R$ 10.000,00). O estoque está na fábrica (empresa 2000, centro 2001). O preço de transferência entre as empresas é R$ 38,00 por caixa.",
+    "passos": [
+      "O vendedor cria na VA01 a ordem na org. de vendas 1000 com centro 2001. O preço ao cliente é R$ 50,00; a condição de intercompany aparece estatística com R$ 7.600,00 (200 × 38).",
+      "A expedição da fábrica cria a remessa no ponto de expedição do centro 2001 e lança a saída: o estoque e o custo saem da empresa 2000.",
+      "A distribuidora emite a fatura F2 de R$ 10.000,00 ao cliente C100: receita na empresa 1000.",
+      "A fábrica emite a fatura IV de R$ 7.600,00 contra o cliente interno que representa a empresa 1000: receita na empresa 2000.",
+      "A distribuidora lança a IV na MIRO como fatura do fornecedor interno 2000: custo de R$ 7.600,00 na empresa 1000. Margem da distribuidora: R$ 2.400,00.",
+      "No Brasil, cada empresa (CNPJ) precisa de nota fiscal própria: a fábrica emite NF-e de venda para a distribuidora e a distribuidora emite NF-e ao cliente. Valide no projeto se o fluxo padrão atende ou se a solução local exige ordem e pedido separados."
+    ]
+  },
+  "armadilhas": [
+    "Esquecer de atribuir o centro 2001 à org. de vendas 1000 (OVV9): o centro não é aceito na ordem.",
+    "Não cadastrar o cliente interno da org. de vendas: a fatura IV não é criada.",
+    "Achar que a condição de intercompany entra no preço ao cliente: na ordem ela é só estatística.",
+    "Ignorar a parte fiscal brasileira: o fluxo padrão não emite sozinho as duas NF-e necessárias entre CNPJs diferentes sem a localização correta.",
+    "Deixar a fatura IV sem lançamento na empresa vendedora: o custo fica fora do resultado e a margem do mês parece maior."
+  ],
+  "fixacao": {
+    "pergunta": "Numa venda intercompany, quais duas faturas existem, quem emite cada uma e para quem?",
+    "resposta": "A fatura ao cliente (ex.: F2), emitida pela empresa vendedora para o cliente final, e a fatura interna (IV), emitida pela empresa fornecedora (dona do centro) para a empresa vendedora, representada por um cliente interno. A vendedora lança a IV como fatura de fornecedor."
+  },
+  "links": [
+    { "id": "proc-sd-08-programa-remessa", "motivo": "Etapa anterior: programas de remessa." },
+    { "id": "proc-sd-02-ordem", "motivo": "A ordem de venda é o início do fluxo intercompany." },
+    { "id": "proc-sd-11-faturamento", "motivo": "Faturamento F2 e IV saem da mesma remessa." },
+    { "id": "proc-sd-12-nf-saida", "motivo": "As notas fiscais entre empresas e para o cliente." },
+    { "id": "proc-mm-12-fatura", "motivo": "A empresa vendedora lança a IV como fatura de fornecedor." },
+    { "id": "proc-mm-16-transferencia", "motivo": "Alternativa: transferência entre empresas por pedido de transferência." },
+    { "id": "guia-sd-determinacoes", "motivo": "Ponto de expedição e parceiros determinados a partir do centro da outra empresa." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Intercompany Business Processing (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/7b24a64d9d0941bda1afa753263d9e39/e170b6535fe6b74ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Working with Intercompany Sales Orders", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/7b24a64d9d0941bda1afa753263d9e39/f970b6535fe6b74ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Intercompany Billing (S/4HANA Cloud)", "url": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/a376cd9ea00d476b96f18dea1247e6a5/64176584d24d4db2b953bb32bfbb9f63.html" },
+    { "titulo": "SAP Help – Billing in Advanced Intercompany Sales", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/7b24a64d9d0941bda1afa753263d9e39/b4ee1f8b1da1497a9880a6ab97f03e72.html" },
+    { "titulo": "SAP Help – Working with Intercompany Sales Processing (SAP ERP)", "url": "https://help.sap.com/docs/SAP_ERP_SPV/b694e51cbe4c488d8c39a672dbbb6e37/e770b6535fe6b74ce10000000a174cb4.html" }
+  ],
+  "destaques_s4hana": [
+    "Advanced Intercompany Sales usa o tipo de faturamento IV2 e fatura automaticamente o pagador interno da org. de vendas.",
+    "Clientes e fornecedores internos são Business Partners com os papéis cliente e fornecedor.",
+    "Receita, custo e faturas internas caem no Universal Journal com parceiro de negociação, facilitando a eliminação intercompany na consolidação."
+  ]
+}

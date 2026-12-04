@@ -1,0 +1,103 @@
+{
+  "id": "guia-mm-servicos",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "MM",
+  "area": "Compras de serviços (MM-SRV)",
+  "titulo": "Compra de serviços: pedido de serviço e folha de registro de serviço",
+  "curto": "Compra de serviços",
+  "publicado": "2026-12-04",
+  "nivel": "intermediário",
+  "resumo": "Manutenção predial, consultoria, limpeza, frete: boa parte do que a empresa compra não tem estoque. No serviço não há entrada de mercadorias física, então o recebimento é a aceitação do serviço prestado, registrada numa folha de registro de serviço (service entry sheet). Só depois dela a fatura pode ser lançada contra o pedido. No S/4HANA o caminho recomendado é o lean services, mais simples que o MM-SRV clássico do ECC.",
+  "conceitos": [
+    { "termo": "Grupo de tipo de produto (product type group)", "explicacao": "Diz se o item do pedido é material (1) ou serviço (2). No lean services, a folha de registro só aceita pedidos com pelo menos um item de grupo 2." },
+    { "termo": "Item padrão e item limite", "explicacao": "Item padrão: serviço planejado com quantidade e preço (ex.: 40 horas a R$ 150,00). Item limite (categoria E): só um teto de valor para serviços não planejados (ex.: até R$ 10.000,00 de reparos)." },
+    { "termo": "Folha de registro de serviço (FRS)", "explicacao": "Documento em que o fornecedor ou o responsável interno registra o que foi feito contra um pedido. Referencia um único pedido, mas pode ter vários itens dele." },
+    { "termo": "Aprovação da FRS", "explicacao": "O responsável pelo serviço aprova (workflow flexível). A aprovação gera o equivalente à entrada de mercadorias: lança despesa contra a GR/IR e libera a fatura." },
+    { "termo": "Classificação contábil", "explicacao": "Serviço não vai para estoque: o item tem centro de custo, ordem ou elemento PEP, e a despesa cai nele na aprovação da FRS." },
+    { "termo": "MM-SRV clássico", "explicacao": "Modelo do ECC com categoria de item D, mestre de serviço (AC03) e folha de serviço na ML81N. Existe no S/4HANA on-premise, mas não é o caminho recomendado para novos projetos e não existe no S/4HANA Cloud." },
+    { "termo": "Materiais de consumo na FRS", "explicacao": "Peças usadas no serviço podem entrar na folha somente se foram planejadas no pedido junto com o serviço; uma folha só com materiais é rejeitada." }
+  ],
+  "transacoes": [
+    { "codigo": "ME51N / ME21N", "descricao": "Requisição e pedido com item de serviço (grupo 2)" },
+    { "codigo": "App Manage Purchase Orders", "descricao": "Pedido com item padrão ou limite de serviço" },
+    { "codigo": "App Manage Service Entry Sheets – Lean Services", "descricao": "Criar, enviar e aprovar a folha de registro de serviço" },
+    { "codigo": "MIRO", "descricao": "Fatura do fornecedor contra o pedido e a FRS aprovada" },
+    { "codigo": "ML81N / AC03", "descricao": "Folha de serviço e mestre de serviço no MM-SRV clássico" },
+    { "codigo": "ME2N", "descricao": "Acompanhar pedidos de serviço e saldo do limite" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Compra de serviço com lean services",
+      "legenda": "A aprovação da folha de registro faz o papel da entrada de mercadorias.",
+      "passos": [
+        { "titulo": "Requisição do serviço com centro de custo", "papel": "Solicitante", "transacao": "ME51N" },
+        { "titulo": "Pedido com item de serviço (grupo 2)", "papel": "Comprador", "transacao": "ME21N" },
+        { "titulo": "Serviço prestado e registrado na FRS", "papel": "Fornecedor / solicitante", "transacao": "App FRS" },
+        { "titulo": "Aprovar a FRS (lança despesa × GR/IR)", "papel": "Solicitante", "transacao": "App FRS" },
+        { "titulo": "Lançar a fatura contra a FRS", "papel": "Contas a pagar", "transacao": "MIRO" }
+      ]
+    },
+    {
+      "tipo": "hierarquia",
+      "titulo": "Tipos de item num pedido de serviço",
+      "legenda": "Escolha o tipo de item pelo quanto o serviço é previsível.",
+      "raiz": {
+        "nome": "Pedido de serviço", "sub": "fornecedor Manutenção XYZ",
+        "filhos": [
+          { "nome": "Item padrão", "sub": "planejado", "filhos": [
+            { "nome": "Com produto de serviço", "sub": "tipo de produto do grupo 2" },
+            { "nome": "Texto livre", "sub": "grupo 2 no item" }
+          ] },
+          { "nome": "Item limite (E)", "sub": "não planejado", "filhos": [ { "nome": "Teto de valor", "sub": "ex.: até R$ 10.000" } ] },
+          { "nome": "Material de consumo", "sub": "só junto com serviço" }
+        ]
+      }
+    }
+  ],
+  "caso": {
+    "titulo": "Manutenção mensal do ar-condicionado",
+    "contexto": "A fábrica contrata 40 horas por mês de manutenção preventiva a R$ 150,00/h (R$ 6.000,00) e reserva até R$ 2.000,00 para reparos não planejados. A despesa vai para o centro de custo 4100 (Manutenção).",
+    "passos": [
+      "O comprador cria o pedido 4500003010 com o item 10 padrão (40 h × R$ 150,00, grupo 2) e o item 20 limite (categoria E, teto R$ 2.000,00), ambos com centro de custo 4100.",
+      "No fim do mês o fornecedor informa 38 horas e um reparo de R$ 750,00. O técnico de manutenção cria a FRS com 38 h no item 10 e R$ 750,00 no item 20.",
+      "O supervisor aprova a FRS: lança débito de R$ 6.450,00 (38 × 150 + 750) no centro de custo 4100 e crédito na GR/IR.",
+      "A fatura chega em R$ 6.450,00. Contas a pagar lança a MIRO referenciando o pedido; a GR/IR se compensa.",
+      "Saldo no pedido: 2 horas não consumidas no item 10 e R$ 1.250,00 do limite no item 20, visíveis na ME2N."
+    ]
+  },
+  "armadilhas": [
+    "Criar o pedido sem grupo de tipo de produto 2: a FRS não aceita o item e a fatura fica sem referência.",
+    "Usar item limite para tudo: perde-se o controle de quantidade e preço, e a análise de gastos fica pobre.",
+    "Lançar a fatura antes de aprovar a FRS: com verificação de fatura baseada em entrada, a MIRO não encontra o que faturar.",
+    "Misturar MM-SRV clássico (categoria D, ML81N) e lean services no mesmo projeto sem regra: relatórios e workflows ficam duplicados.",
+    "Esquecer a classificação contábil: sem centro de custo ou ordem, o pedido de serviço não salva."
+  ],
+  "fixacao": {
+    "pergunta": "No lean services, qual documento substitui a entrada de mercadorias e o que ele lança na contabilidade?",
+    "resposta": "A folha de registro de serviço aprovada. A aprovação lança a despesa no objeto de custo do pedido (centro de custo, ordem ou PEP) contra a conta GR/IR, que depois é compensada pela fatura."
+  },
+  "links": [
+    { "id": "proc-mm-08-programa-remessa", "motivo": "Etapa anterior: programas de remessa, outro tipo especial de compra." },
+    { "id": "proc-mm-01-requisicao", "motivo": "A requisição é o início também da compra de serviço." },
+    { "id": "proc-mm-04-pedido", "motivo": "O pedido de serviço é um pedido com itens de grupo 2." },
+    { "id": "proc-mm-12-fatura", "motivo": "A fatura referencia a folha de registro de serviço aprovada." },
+    { "id": "guia-mm-fechamento", "motivo": "FRS aprovadas e não faturadas ficam na GR/IR no fechamento." },
+    { "id": "base-co", "motivo": "A despesa de serviço cai em centro de custo ou ordem." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Lean Service Procurement (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/e296651f454c4284ade361292c633d69/50ed0d4ef3e8414bb52ff9a819b4fce2.html?version=2021.000" },
+    { "titulo": "SAP Help – Requirements for the Creation of Service Entry Sheets – Lean Services", "url": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/e175f4d47c13445793593da3fc2d5c98.html" },
+    { "titulo": "SAP Help – Consumable Materials in Service Entry Sheets", "url": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/929fd9066d494b619d5ba53ba17796db.html" },
+    { "titulo": "SAP Help – Lean Services", "url": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/0e602d466b99490187fcbb30d1dc897c/0926b62f7bcd4a5c89bcada0b1116419.html" },
+    { "titulo": "SAP Help – Manage Purchase Orders (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/af9ef57f504840d2b81be8667206d485/ecc316567879bf45e10000000a4450e5.html" },
+    { "titulo": "SAP Help – Planning Lean Services (manutenção)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/efc7922405fd4d56b7571930c5eaa798/bf1d6d21b67c465bbef507bddf84d5a7.html" }
+  ],
+  "destaques_s4hana": [
+    "Lean services é o modelo recomendado no S/4HANA e o único no S/4HANA Cloud; o MM-SRV clássico (categoria D, ML81N) continua no on-premise para compatibilidade.",
+    "O que define serviço é o grupo de tipo de produto 2, não mais o mestre de serviço.",
+    "A aprovação da FRS usa workflow flexível, configurado sem programação.",
+    "Despesa e GR/IR caem direto no Universal Journal com o objeto de custo."
+  ]
+}
