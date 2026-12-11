@@ -1,0 +1,99 @@
+{
+  "id": "guia-mm-customizing",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "MM",
+  "area": "Configuração (MM)",
+  "titulo": "Customizing essencial de MM: tipos de documento, tipos de movimento, tolerâncias e contas",
+  "curto": "Customizing de MM",
+  "publicado": "2026-12-11",
+  "nivel": "intermediário",
+  "resumo": "Quase todo chamado de MM termina numa tela do SPRO. Quatro grupos de configuração respondem pela maioria deles: tipos de documento de compras (o que cada pedido pode fazer e de qual faixa de números sai), tipos de movimento (como cada entrada e saída se comporta), tolerâncias (quanto de diferença o sistema aceita antes de bloquear) e determinação de contas (para qual conta do razão vai cada lançamento). Saber achar e ler essas tabelas é o mínimo que se espera de um consultor MM em qualquer projeto.",
+  "conceitos": [
+    { "termo": "Tipo de documento de compras", "explicacao": "Classifica requisições, pedidos, contratos e programas (ex.: NB pedido normal, UB pedido de transferência, MK contrato de quantidade). Define faixa de números, categorias de item permitidas e controle de campos." },
+    { "termo": "Faixa de numeração", "explicacao": "Intervalo de números de cada tipo de documento (ex.: pedidos NB de 4500000000 a 4599999999). Interna (sistema numera) ou externa (usuário informa)." },
+    { "termo": "Tipo de movimento", "explicacao": "Código de três dígitos que diz o que um movimento de estoque faz: 101 entrada por pedido, 261 consumo para ordem, 311 transferência entre depósitos, 551 sucata. Controla campos obrigatórios, atualização de quantidade e valor e o agrupamento de contas." },
+    { "termo": "Chave de transação e modificação de contas", "explicacao": "Cada tipo de movimento lança em chaves (BSX estoque, WRX GR/IR, GBB contrapartida) e pode ter modificação (ex.: VBR para consumo interno) que diferencia a conta usada." },
+    { "termo": "Tolerâncias da verificação de faturas", "explicacao": "Limites por empresa para diferenças entre fatura, pedido e entrada (ex.: PP diferença de preço, DQ quantidade). Acima do limite a fatura é bloqueada para pagamento." },
+    { "termo": "Tolerâncias de entrega", "explicacao": "Percentuais de sub e superentrega no pedido (vindos do registro info ou do material) que a MIGO verifica na entrada de mercadorias." },
+    { "termo": "Determinação de contas (OBYC)", "explicacao": "Tabela que liga chave de transação + agrupamento de avaliação + modificação + classe de avaliação à conta do razão. Simula-se na OMWB para achar a combinação que falta." }
+  ],
+  "transacoes": [
+    { "codigo": "SPRO › MM › Compras › Pedido › Definir tipos de documento", "descricao": "Tipos de documento de pedido e categorias de item permitidas" },
+    { "codigo": "SPRO › MM › Compras › Pedido › Definir intervalos de números", "descricao": "Faixas de numeração dos pedidos" },
+    { "codigo": "OMJJ", "descricao": "Tipos de movimento (campos, atualização, contas)" },
+    { "codigo": "OMR6", "descricao": "Tolerâncias da verificação de faturas" },
+    { "codigo": "OBYC", "descricao": "Determinação automática de contas" },
+    { "codigo": "OMWB", "descricao": "Simulação da determinação de contas" },
+    { "codigo": "OMWD / OX14", "descricao": "Agrupamento de avaliação e área de avaliação" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "hierarquia",
+      "titulo": "Os quatro blocos de configuração que mais aparecem",
+      "legenda": "Cada bloco responde a um tipo de chamado.",
+      "raiz": {
+        "nome": "Customizing de MM", "sub": "SPRO",
+        "filhos": [
+          { "nome": "Tipos de documento", "sub": "o que o pedido pode", "filhos": [ { "nome": "Faixa de números", "sub": "NB 45…" }, { "nome": "Categorias de item", "sub": "padrão, K, L, D" } ] },
+          { "nome": "Tipos de movimento", "sub": "OMJJ", "filhos": [ { "nome": "101 / 261 / 311 / 551", "sub": "campos e contas" } ] },
+          { "nome": "Tolerâncias", "sub": "OMR6 e entrega", "filhos": [ { "nome": "PP, DQ, BD", "sub": "bloqueio de pagamento" } ] },
+          { "nome": "Contas", "sub": "OBYC", "filhos": [ { "nome": "BSX, WRX, PRD, GBB", "sub": "por classe de avaliação" } ] }
+        ]
+      }
+    },
+    {
+      "tipo": "fluxo",
+      "titulo": "Investigando o erro 'determinação de contas não possível'",
+      "legenda": "Roteiro para a mensagem M8 147, uma das mais comuns em MM.",
+      "passos": [
+        { "titulo": "Ler a mensagem: chave e classe", "papel": "Consultor MM", "transacao": "MIGO / MIRO" },
+        { "titulo": "Conferir agrupamento da área de avaliação", "papel": "Consultor MM", "transacao": "OMWD" },
+        { "titulo": "Simular a determinação de contas", "papel": "Consultor MM", "transacao": "OMWB" },
+        { "titulo": "Incluir a combinação que falta", "papel": "Consultor MM", "transacao": "OBYC" },
+        { "titulo": "Validar com a contabilidade e transportar", "papel": "Contabilidade", "transacao": "request" }
+      ]
+    }
+  ],
+  "caso": {
+    "titulo": "Três chamados de uma semana de suporte",
+    "contexto": "Uma empresa recém-implantada abre três chamados para o consultor MM na mesma semana.",
+    "passos": [
+      "Chamado 1 – 'a fatura de R$ 1.030,00 contra pedido de R$ 1.000,00 ficou bloqueada'. Na OMR6, a tolerância PP da empresa 1000 é de 2% (até R$ 20,00 neste caso). A diferença de 3% bloqueou corretamente; a regra é do negócio, não um erro. Se a empresa aceitar 5%, altera-se a tolerância com aprovação da controladoria.",
+      "Chamado 2 – 'a MIGO de sucata (551) dá erro M8 147 para a chave GBB modificação VNG'. Na OMWB, a simulação mostra que falta a conta para a classe de avaliação 3000. Inclui-se na OBYC (GBB/VNG/3000 → conta de perdas) após validar com a contabilidade.",
+      "Chamado 3 – 'pedidos novos estão saindo com número 4510000000, fora do padrão'. O tipo ZNB foi criado copiando NB, mas com outra faixa de números. Ajusta-se a atribuição de faixa do ZNB para a mesma faixa do NB.",
+      "Para cada mudança: request de Customizing, teste no QAS com o usuário e registro do motivo no chamado."
+    ]
+  },
+  "armadilhas": [
+    "Alterar tipos de movimento padrão (ex.: 101) em vez de copiar para um Z: a mudança afeta todos os processos e pode ser sobrescrita em upgrade.",
+    "Colocar tolerância de 100% para 'resolver' bloqueios: o controle de pagamento deixa de existir.",
+    "Criar conta na OBYC sem a contabilidade validar: lançamentos vão para a conta errada e a reclassificação é cara.",
+    "Esquecer de transportar a faixa de numeração (ela não vai na mesma request do Customizing por padrão): no QAS e PRD a faixa não existe.",
+    "Configurar direto em produção: Customizing de MM é sempre feito no DEV e transportado."
+  ],
+  "fixacao": {
+    "pergunta": "Uma MIGO dá 'determinação de contas para entrada 1000 GBB VBR 3000 não possível'. O que significa cada parte e onde se corrige?",
+    "resposta": "1000 é o plano de contas (ou agrupamento), GBB a chave de transação de contrapartida, VBR a modificação de contas (consumo interno) e 3000 a classe de avaliação do material. Falta a combinação na OBYC; simula-se na OMWB e inclui-se a conta na OBYC após validar com a contabilidade."
+  },
+  "links": [
+    { "id": "guia-mm-servicos", "motivo": "Etapa anterior: compra de serviços." },
+    { "id": "guia-mm-avaliacao", "motivo": "Classe de avaliação e chaves BSX, WRX e PRD que a OBYC usa." },
+    { "id": "guia-mm-mestre-material", "motivo": "Campos do material que entram nas determinações." },
+    { "id": "proc-mm-10-movimentos", "motivo": "Os tipos de movimento configurados aqui." },
+    { "id": "proc-mm-12-fatura", "motivo": "As tolerâncias da OMR6 bloqueiam faturas." },
+    { "id": "proc-mm-04-pedido", "motivo": "Tipos de documento e faixas de numeração do pedido." },
+    { "id": "guia-sd-customizing", "motivo": "O Customizing essencial do lado de vendas." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Support Content – Error M8147 Account Determination for entry not possible", "url": "https://help.sap.com/docs/SUPPORT_CONTENT/spmm/3362168039.html" },
+    { "titulo": "SAP Support Content – Error M8147 for UMB transaction key", "url": "https://help.sap.com/docs/SUPPORT_CONTENT/spmm/3362167891.html" },
+    { "titulo": "SAP Help – Account Determination (MM, S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/af9ef57f504840d2b81be8667206d485/2a70b6531de6b64ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Account Determination (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/f63dd39a28bb4b90adbf9e608aff58ea/acc7736cd3a3451dac456bbdc0165804.html" }
+  ],
+  "destaques_s4hana": [
+    "Os tipos de movimento e a OBYC são os mesmos do ECC; o que mudou é o destino: os lançamentos caem no Universal Journal (ACDOCA) e os documentos de material em MATDOC.",
+    "Fornecedor é Business Partner: grupos de contas e faixas de numeração do fornecedor passam a ser configurados no BP.",
+    "No S/4HANA Cloud, boa parte desse Customizing é feita por Central Business Configuration e apps de configuração, com escopo mais restrito que o SPRO."
+  ]
+}

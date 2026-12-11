@@ -1,0 +1,105 @@
+{
+  "id": "guia-sd-customizing",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "SD",
+  "area": "Configuração (SD)",
+  "titulo": "Customizing essencial de SD: tipos de documento, categorias de item e de divisão, controle de cópia",
+  "curto": "Customizing de SD",
+  "publicado": "2026-12-11",
+  "nivel": "intermediário",
+  "resumo": "Todo o comportamento da venda é definido por três camadas de configuração: o tipo de documento (cabeçalho), a categoria de item (cada linha) e a categoria de divisão (cada data de entrega). O controle de cópia diz como um documento vira o seguinte (cotação → ordem → remessa → fatura). Com essas quatro peças o consultor cria um tipo de ordem novo, como uma bonificação ou uma venda para entrega futura, sem programar.",
+  "conceitos": [
+    { "termo": "Tipo de documento de vendas (VOV8)", "explicacao": "Controla o cabeçalho: faixa de números, procedimento de incompletude e de parceiros, tipo de remessa e de fatura padrão, bloqueios, determinação de preço (procedimento de documento). Ex.: OR ordem padrão, RE devolução, CR crédito." },
+    { "termo": "Categoria de item (VOV7)", "explicacao": "Controla cada linha: se tem preço, se é relevante para remessa e para faturamento, se permite divisões. Ex.: TAN item padrão, TANN gratuito, REN devolução." },
+    { "termo": "Categoria de divisão (VOV6)", "explicacao": "Controla cada data de entrega do item: se é relevante para remessa, tipo de movimento da saída (601), verificação de disponibilidade e transferência de necessidades. Ex.: CP (com MRP), CN (sem planejamento)." },
+    { "termo": "Determinação de categorias", "explicacao": "Item: tipo de ordem + grupo de categoria de item do material (VOV4). Divisão: categoria de item + característica de planejamento do material (VOV5)." },
+    { "termo": "Controle de cópia", "explicacao": "Regras de cópia entre documentos: VTAA (vendas → vendas), VTLA (vendas → remessa), VTFL (remessa → fatura), VTFA (ordem → fatura). Define requisitos de cópia, quais dados vão e se a quantidade é atualizada no documento de origem." },
+    { "termo": "Procedimento de incompletude", "explicacao": "Lista de campos obrigatórios por tipo de documento e de item; se falta algum, a ordem fica incompleta e não segue para remessa ou fatura (OVA2)." }
+  ],
+  "transacoes": [
+    { "codigo": "VOV8", "descricao": "Tipos de documento de vendas" },
+    { "codigo": "VOV7", "descricao": "Categorias de item" },
+    { "codigo": "VOV6", "descricao": "Categorias de divisão" },
+    { "codigo": "VOV4 / VOV5", "descricao": "Determinação de categoria de item e de divisão" },
+    { "codigo": "VTAA / VTLA / VTFL / VTFA", "descricao": "Controle de cópia entre documentos" },
+    { "codigo": "VN01", "descricao": "Faixas de numeração dos documentos de vendas" },
+    { "codigo": "OVA2", "descricao": "Procedimentos de incompletude" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "hierarquia",
+      "titulo": "As três camadas de um documento de vendas",
+      "legenda": "Cabeçalho, item e divisão têm cada um sua configuração.",
+      "raiz": {
+        "nome": "Ordem ZBON", "sub": "tipo de documento (VOV8)",
+        "filhos": [
+          { "nome": "Item 10 – TANN", "sub": "categoria de item (VOV7)", "filhos": [
+            { "nome": "Divisão CP", "sub": "VOV6 · 601 · com MRP" }
+          ] },
+          { "nome": "Controle de cópia", "sub": "VTLA / VTFL", "filhos": [
+            { "nome": "Remessa LF", "sub": "VTLA" },
+            { "nome": "Fatura F2", "sub": "VTFL" }
+          ] }
+        ]
+      }
+    },
+    {
+      "tipo": "fluxo",
+      "titulo": "Criar um tipo de ordem novo (bonificação)",
+      "legenda": "Sempre copiar o padrão mais próximo e ajustar só o necessário.",
+      "passos": [
+        { "titulo": "Copiar OR para ZBON", "papel": "Consultor SD", "transacao": "VOV8" },
+        { "titulo": "Determinar TANN para o grupo NORM", "papel": "Consultor SD", "transacao": "VOV4" },
+        { "titulo": "Conferir divisão CP para TANN", "papel": "Consultor SD", "transacao": "VOV5" },
+        { "titulo": "Copiar regras de cópia de OR", "papel": "Consultor SD", "transacao": "VTLA / VTFL" },
+        { "titulo": "Testar ordem, remessa e fatura", "papel": "Key user", "transacao": "VA01 › VL01N › VF01" }
+      ]
+    }
+  ],
+  "caso": {
+    "titulo": "Ordem de bonificação para clientes da campanha",
+    "contexto": "O comercial quer enviar 1 caixa grátis a cada 10 compradas, com documento próprio (ZBON) para relatórios, saída de estoque normal e sem cobrança. No Brasil a remessa em bonificação precisa de NF-e com CFOP específico.",
+    "passos": [
+      "Na VOV8, copiar OR para ZBON (cópia das dependências: categorias, cópia, parceiros). Ajustar descrição e faixa de números (VN01).",
+      "Na VOV4, para ZBON + grupo NORM, definir categoria de item padrão TANN (gratuito, sem relevância de preço).",
+      "Na VOV5, conferir que TANN + característica de planejamento do material determina CP (com MRP, saída 601).",
+      "Na VTLA, conferir que ZBON → LF foi copiado de OR; na VTFL, ajustar para que o item TANN não gere fatura (ou gere fatura de valor zero, conforme o fiscal exigir para a NF-e).",
+      "Testar com o cliente C100: ordem de 10 caixas (R$ 0,00), remessa e saída de 10 caixas; custo lançado, receita zero; NF-e de bonificação emitida com o CFOP definido pelo fiscal."
+    ]
+  },
+  "armadilhas": [
+    "Criar o tipo novo do zero em vez de copiar: faltam dezenas de entradas dependentes (VOV4, cópia, parceiros) e a ordem não funciona.",
+    "Esquecer a VOV4 para o tipo novo: os itens ficam sem categoria e a ordem não salva.",
+    "Copiar o tipo mas não o controle de cópia: a remessa não é criada a partir da ordem.",
+    "Alterar OR ou TAN diretamente: afeta todas as vendas e é revertido em upgrade.",
+    "Ignorar o fiscal brasileiro: tipo de ordem novo quase sempre exige ajuste de CFOP e da NF-e."
+  ],
+  "fixacao": {
+    "pergunta": "Quais as três camadas de configuração de um documento de vendas e o que cada uma controla?",
+    "resposta": "Tipo de documento (VOV8): o cabeçalho, como numeração, parceiros, incompletude e documentos seguintes. Categoria de item (VOV7): cada linha, como preço, relevância para remessa e faturamento. Categoria de divisão (VOV6): cada data de entrega, como tipo de movimento, disponibilidade e transferência de necessidades."
+  },
+  "links": [
+    { "id": "guia-sd-intercompany", "motivo": "Etapa anterior: venda entre empresas." },
+    { "id": "guia-sd-determinacoes", "motivo": "As determinações (categoria, expedição, itinerário) que esse Customizing alimenta." },
+    { "id": "proc-sd-02-ordem", "motivo": "A ordem de venda é o primeiro documento afetado." },
+    { "id": "proc-sd-09-remessa", "motivo": "O controle de cópia ordem → remessa (VTLA)." },
+    { "id": "proc-sd-11-faturamento", "motivo": "O controle de cópia remessa → fatura (VTFL)." },
+    { "id": "proc-sd-13-devolucao", "motivo": "Devolução é o exemplo clássico de tipo de documento com categorias próprias (RE/REN)." },
+    { "id": "guia-mm-customizing", "motivo": "O Customizing essencial do lado de compras." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Setting Copy Control (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/7b24a64d9d0941bda1afa753263d9e39/e289c95360267214e10000000a174cb4.html" },
+    { "titulo": "SAP Support Content – Copy Control in SD", "url": "https://help.sap.com/docs/SUPPORT_CONTENT/sd/3362915552.html" },
+    { "titulo": "SAP Help – Copying Control for Sales Documents", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/d8a0a3e61bc4435aab60b86ccc43da1f/90f1c353b677b44ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Item Categories (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/7b24a64d9d0941bda1afa753263d9e39/c864b65334e6b54ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Copying Documents", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/7b24a64d9d0941bda1afa753263d9e39/c966b65334e6b54ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Schedule Line Item Category", "url": "https://help.sap.com/doc/saphelp_snc70/7.0/en-US/fe/329f3b6d2fcb6be10000000a114084/content.htm?no_cache=true" }
+  ],
+  "destaques_s4hana": [
+    "VOV8, VOV7, VOV6 e o controle de cópia são os mesmos do ECC: o conhecimento transfere direto.",
+    "Status dos documentos saíram de VBUK/VBUP e estão nas próprias VBAK/VBAP/LIKP/LIPS: rotinas de cópia customizadas que liam VBUK precisam ser revisadas.",
+    "Cliente é Business Partner; procedimentos de parceiros continuam por tipo de documento, mas os dados vêm do papel cliente do BP.",
+    "No S/4HANA Cloud a configuração equivalente é feita por apps de configuração, com escopo mais restrito."
+  ]
+}

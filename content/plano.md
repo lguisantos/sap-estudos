@@ -23,7 +23,7 @@ temas novos quando o mercado trouxer algo relevante.
 ## Trilha técnica
 - [x] Joule for Developers no ABAP Cloud (2026-10-30)
 - [x] Clean core: níveis A–D e contratos de liberação C0–C3 (2026-11-27)
-- [ ] CDS view entities: associações, anotações e controle de acesso (DCL)
+- [x] CDS view entities: associações, anotações e controle de acesso (DCL) (2026-12-11)
 - [ ] RAP com draft: ciclo de vida, ações, determinations e side effects
 - [ ] RAP eventos de negócio e integração com SAP Event Mesh
 - [ ] ABAP SQL moderno e performance no HANA (code pushdown, AMDP)
@@ -53,3 +53,4 @@ ondas, reabastecimento, inventário). As 8 etapas "em breve" estão no `trilhas.
 - 2026-11-20: guia-mm-avaliacao (MM), guia-sd-determinacoes (SD), guia-ewm-tarefas-ordens (EWM).
 - 2026-11-27: guia-mm-fechamento (MM), guia-sd-fechamento (SD), proc-ewm-09-qualidade (EWM).
 - 2026-12-04: guia-mm-servicos (MM), guia-sd-intercompany (SD), proc-ewm-10-producao (EWM).
+- 2026-12-11: guia-mm-customizing (MM), guia-sd-customizing (SD), proc-ewm-11-devolucoes (EWM).

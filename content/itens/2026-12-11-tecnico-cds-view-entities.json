@@ -1,0 +1,97 @@
+{
+  "id": "2026-12-11-tecnico-cds-view-entities",
+  "tipo": "semanal",
+  "trilha": "tecnico",
+  "area": "ABAP CDS",
+  "titulo": "CDS view entities: associações, anotações, controle de acesso e a migração das views antigas",
+  "curto": "CDS view entities",
+  "publicado": "2026-12-11",
+  "nivel": "avançado",
+  "resumo": "As CDS view entities (DEFINE VIEW ENTITY) são a geração atual de CDS. As views antigas baseadas em DDIC (DEFINE VIEW, com @AbapCatalog.sqlViewName) estão marcadas como obsoletas na documentação ABAP: continuam funcionando, mas não devem ser usadas em modelos novos. Para quem trabalha com S/4HANA, isso significa saber escrever view entities com associações e controle de acesso e saber quando e como migrar as views antigas do projeto.",
+  "conceitos": [
+    { "termo": "CDS view entity", "explicacao": "View CDS sem view SQL de DDIC associada. Ativa mais rápido, tem checagens mais rígidas e é a base de RAP e ABAP Cloud." },
+    { "termo": "DDIC-based view (obsoleta)", "explicacao": "DEFINE VIEW com @AbapCatalog.sqlViewName: gera uma view no dicionário. A SAP diz que não será removida nem a migração será obrigatória, mas está obsoleta." },
+    { "termo": "Associação", "explicacao": "Relação declarada (ex.: pedido → cliente) que só vira JOIN quando usada. Exposta com o prefixo _ (ex.: _Cliente)." },
+    { "termo": "DCL (controle de acesso)", "explicacao": "Role CDS (DEFINE ROLE) que filtra linhas pelas autorizações do usuário (aspect pfcg_auth). Ligada à view por @AccessControl.authorizationCheck: #CHECK." },
+    { "termo": "Migração para view entity", "explicacao": "Feita pelos relatórios RUTDDLS_MIGRATION_CANDIDATES (candidatos) e RUTDDLSV2MIGRATION (migração) ou pelo ADT. Apaga a view de DDIC: usos do nome SQL antigo quebram. É de mão única." }
+  ],
+  "transacoes": [
+    { "codigo": "ADT (Eclipse)", "descricao": "Criar e migrar CDS (Migrate to CDS View Entity)" },
+    { "codigo": "RUTDDLS_MIGRATION_CANDIDATES", "descricao": "Listar views DDIC-based candidatas à migração" },
+    { "codigo": "RUTDDLSV2MIGRATION", "descricao": "Migrar views para view entities" },
+    { "codigo": "RUT_WHERE_USE_SQLVIEW", "descricao": "Achar usos do nome da view SQL antes de migrar" }
+  ],
+  "codigo": {
+    "linguagem": "abap",
+    "titulo": "View entity com associação e role DCL por organização de vendas",
+    "conteudo": "@AccessControl.authorizationCheck: #CHECK\n@EndUserText.label: 'Ordens de venda com cliente'\ndefine view entity ZI_OrdemVendaCliente\n  as select from I_SalesOrder\n  association [0..1] to I_Customer as _Cliente\n    on $projection.SoldToParty = _Cliente.Customer\n{\n  key SalesOrder,\n      SoldToParty,\n      SalesOrganization,\n      TotalNetAmount,\n      TransactionCurrency,\n      _Cliente\n}\n\n/* Arquivo separado (Access Control) */\n@EndUserText.label: 'Acesso por organização de vendas'\n@MappingRole: true\ndefine role ZI_OrdemVendaCliente {\n  grant select on ZI_OrdemVendaCliente\n    where ( SalesOrganization ) =\n      aspect pfcg_auth( V_VBAK_VKO, VKORG, ACTVT = '03' );\n}",
+    "explicacao": "Revise: (1) DEFINE VIEW ENTITY, sem @AbapCatalog.sqlViewName; (2) a fonte é a view liberada I_SalesOrder, não VBAK; (3) a associação _Cliente é exposta e só vira JOIN quando alguém navegar por ela; (4) TotalNetAmount herda a referência de moeda de I_SalesOrder — se você calcular um valor novo, precisa anotar @Semantics.amount.currencyCode; (5) a role filtra linhas pelo objeto de autorização V_VBAK_VKO, campo VKORG, atividade 03 (exibir). Sem a role, #CHECK gera aviso na ativação."
+  },
+  "diagramas": [
+    {
+      "tipo": "hierarquia",
+      "titulo": "Peças de um modelo CDS moderno",
+      "legenda": "View entity + associações + role DCL formam a base de RAP e de apps Fiori.",
+      "raiz": {
+        "nome": "ZI_OrdemVendaCliente", "sub": "view entity",
+        "filhos": [
+          { "nome": "Fonte I_SalesOrder", "sub": "view liberada (C1)" },
+          { "nome": "Associação _Cliente", "sub": "I_Customer [0..1]" },
+          { "nome": "Role DCL", "sub": "filtra por VKORG", "filhos": [ { "nome": "V_VBAK_VKO", "sub": "objeto de autorização" } ] }
+        ]
+      }
+    },
+    {
+      "tipo": "fluxo",
+      "titulo": "Migrar uma view DDIC-based com segurança",
+      "legenda": "A migração apaga a view SQL e é de mão única: trate primeiro os usos.",
+      "passos": [
+        { "titulo": "Listar candidatas à migração", "papel": "Desenvolvedor", "transacao": "RUTDDLS_MIGRATION_CANDIDATES" },
+        { "titulo": "Trocar usos do nome SQL pelo da entidade", "papel": "Desenvolvedor", "transacao": "RUT_WHERE_USE_SQLVIEW" },
+        { "titulo": "Migrar (gera inativo)", "papel": "Desenvolvedor", "transacao": "RUTDDLSV2MIGRATION / ADT" },
+        { "titulo": "Ativar e testar consumidores", "papel": "Desenvolvedor", "transacao": "ADT" },
+        { "titulo": "Transportar em conjunto", "papel": "Basis", "transacao": "request" }
+      ]
+    }
+  ],
+  "caso": {
+    "titulo": "Migrando 40 views Z antes de um projeto RAP",
+    "contexto": "O projeto tem 40 views Z antigas (DEFINE VIEW) e vai começar apps RAP que precisam consumi-las.",
+    "passos": [
+      "Rodar RUTDDLS_MIGRATION_CANDIDATES: 32 candidatas, 8 bloqueadas (SELECT *, anotações de buffer, views externas).",
+      "Para as 32, rodar RUT_WHERE_USE_SQLVIEW: 11 têm programas lendo o nome SQL (ex.: ZVSALES01); trocar pelo nome da entidade CDS.",
+      "Migrar em lotes com RUTDDLSV2MIGRATION; ativar no ADT (são geradas inativas) e testar os relatórios consumidores.",
+      "Para as 8 bloqueadas, corrigir a causa (listar campos em vez de SELECT *, revisar buffer) ou deixá-las como DDIC-based, já que a SAP não obriga a migração.",
+      "Novas views do projeto RAP já nascem como view entities com role DCL."
+    ]
+  },
+  "armadilhas": [
+    "Migrar sem tratar os usos do nome SQL: programas que liam a view de DDIC param de funcionar.",
+    "Achar que dá para voltar: a migração é de mão única.",
+    "Esquecer que a view migrada nasce inativa: o transporte leva uma versão inativa.",
+    "Ler tabelas (VBAK, KNA1) em vez de views liberadas: a view funciona, mas não é clean core."
+  ],
+  "fixacao": {
+    "pergunta": "O que acontece com a view SQL de DDIC ao migrar uma CDS DDIC-based para view entity, e o que fazer antes?",
+    "resposta": "A view SQL de DDIC é apagada, então todo uso do nome SQL antigo deixa de funcionar. Antes de migrar, localize esses usos (RUT_WHERE_USE_SQLVIEW) e troque pelo nome da entidade CDS."
+  },
+  "novidades": [
+    { "titulo": "DDIC-based views marcadas como obsoletas", "resumo": "A documentação ABAP classifica as CDS DDIC-based como obsoletas e recomenda view entities para modelos novos. As fontes divergem sobre a release exata da obsolescência (7.56 ou 7.57).", "fonte": "SAP Help Portal", "url": "https://help.sap.com/doc/abapdocu_cp_index_htm/CLOUD/en-US/ABENCDS_DDIC_ENTITY.html" },
+    { "titulo": "Migração no ADT", "resumo": "O guia do ADT descreve a migração de DDIC-based views para view entities direto no Eclipse.", "fonte": "SAP Help Portal", "url": "https://help.sap.com/docs/abap-cloud/abap-development-tools-user-guide/migrating-cds-ddic-based-views-to-cds-view-entities" },
+    { "titulo": "Migração não é obrigatória", "resumo": "Blog da SAP: as DDIC-based não serão removidas e ninguém será forçado a migrar; também lista relatórios e limitações da migração.", "fonte": "SAP Community (blog da SAP)", "url": "https://community.sap.com/t5/technology-blog-posts-by-sap/a-new-generation-of-cds-views-how-to-migrate-your-cds-views-to-cds-view/ba-p/13508307" },
+    { "titulo": "Migração é de mão única", "resumo": "Relato da comunidade: depois de migrada, a view não volta para DEFINE VIEW.", "fonte": "SAP Community", "url": "https://community.sap.com/t5/abap-blog-posts/cds-migration-define-view-to-define-view-entity/ba-p/14474406" }
+  ],
+  "links": [
+    { "id": "2026-11-27-tecnico-clean-core-niveis", "motivo": "Edição técnica anterior: por que ler views liberadas (C1) e não tabelas." },
+    { "id": "base-abap", "motivo": "Fundamentos de ABAP e CDS." },
+    { "id": "proc-sd-02-ordem", "motivo": "I_SalesOrder é a visão liberada da ordem de venda usada no exemplo." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – ABAP CDS DDIC-Based Entities (Obsolete)", "url": "https://help.sap.com/doc/abapdocu_cp_index_htm/CLOUD/en-US/ABENCDS_DDIC_ENTITY.html" },
+    { "titulo": "SAP Help – Migrating CDS DDIC-Based Views to CDS View Entities (ADT)", "url": "https://help.sap.com/docs/abap-cloud/abap-development-tools-user-guide/migrating-cds-ddic-based-views-to-cds-view-entities" },
+    { "titulo": "SAP Help – ABAP CDS in ABAP Release 7.57", "url": "https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abennews-757-abap_cds.htm" },
+    { "titulo": "SAP Community – How to migrate your CDS views to CDS view entities", "url": "https://community.sap.com/t5/technology-blog-posts-by-sap/a-new-generation-of-cds-views-how-to-migrate-your-cds-views-to-cds-view/ba-p/13508307" },
+    { "titulo": "SAP Community – A new generation of CDS views: CDS view entities", "url": "https://community.sap.com/t5/application-development-and-automation-blog-posts/a-new-generation-of-cds-views-cds-view-entities/ba-p/13488765" },
+    { "titulo": "SAP Community – CDS Migration: Define View to Define View Entity", "url": "https://community.sap.com/t5/abap-blog-posts/cds-migration-define-view-to-define-view-entity/ba-p/14474406" }
+  ]
+}

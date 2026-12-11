@@ -1,0 +1,176 @@
+{
+  "id": "proc-ewm-11-devolucoes",
+  "tipo": "processo",
+  "trilha": "funcional",
+  "modulo": "EWM",
+  "ordem": 11,
+  "publicado": "2026-12-11",
+  "area": "Devoluções de clientes (EWM)",
+  "curto": "Devoluções no armazém",
+  "nivel": "intermediário",
+  "titulo": "Devoluções de clientes no armazém",
+  "resumo": "Uma devolução não é um recebimento qualquer: o produto pode voltar perfeito, avariado ou vencido, e cada caso tem um destino diferente (estoque livre, sucata, devolução ao fornecedor). No EWM, a devolução chega como remessa de entrada gerada a partir da ordem de devolução do SD, passa por inspeção com código de decisão e de ação seguinte e só então tem o estoque destinado. Vale para o EWM embarcado e o descentralizado.",
+  "quando": [
+    "Cliente devolve mercadoria por avaria, erro de entrega ou arrependimento.",
+    "Devoluções que precisam de inspeção antes de voltar ao estoque vendável.",
+    "Devoluções que seguem para outra unidade do grupo (rede de distribuição) ou para o fornecedor."
+  ],
+  "prerequisitos": [
+    "Ordem de devolução no SD (tipo RE ou equivalente) e remessa de devolução.",
+    "QM no EWM configurado para inspeção de devoluções (tipo de objeto de inspeção de devolução ativo).",
+    "Grupo de códigos de decisão e de ação seguinte (ex.: MSRDEC) definido e sincronizado com o ERP.",
+    "Tipos de estoque para devolução bloqueada e liberada no depósito."
+  ],
+  "fluxo": [
+    {
+      "titulo": "Ordem e remessa de devolução no SD",
+      "papel": "Atendimento ao cliente",
+      "transacao": "VA01 (RE) · VL01N",
+      "descricao": "O atendimento registra a devolução com referência à fatura original e gera a remessa de devolução.",
+      "detalhes": [
+        "A ordem de devolução bloqueia o crédito ao cliente até a inspeção (bloqueio de faturamento).",
+        "A remessa de devolução é distribuída ao EWM como remessa de entrada."
+      ],
+      "resultado": "Remessa de entrada de devolução no EWM.",
+      "exemplo": "Ordem RE 60000412 referente à fatura 90012345: 20 frascos devolvidos."
+    },
+    {
+      "titulo": "Receber a devolução na doca",
+      "papel": "Recebimento",
+      "transacao": "/SCWM/PRDI",
+      "descricao": "O recebimento confere a quantidade física e lança a entrada da devolução.",
+      "detalhes": [
+        "Ao ativar a remessa, o EWM cria o documento de inspeção da devolução.",
+        "O estoque entra bloqueado (tipo de estoque de devolução), sem ficar disponível para venda."
+      ],
+      "resultado": "Estoque de devolução no armazém, bloqueado.",
+      "exemplo": "20 frascos recebidos na zona de devoluções 9030."
+    },
+    {
+      "titulo": "Inspecionar cada item",
+      "papel": "Inspetor de devoluções",
+      "transacao": "/SCWM/QIDPR",
+      "descricao": "O inspetor avalia o estado do produto e registra o código de decisão.",
+      "detalhes": [
+        "Decisões típicas: apto para revenda, avariado, vencido.",
+        "Pode dividir a quantidade: parte apta, parte avariada."
+      ],
+      "resultado": "Decisão registrada por quantidade.",
+      "exemplo": "16 frascos aptos; 4 com embalagem danificada."
+    },
+    {
+      "titulo": "Definir a ação seguinte",
+      "papel": "Inspetor de devoluções",
+      "transacao": "/SCWM/QIDPR",
+      "descricao": "Para cada decisão, um código de ação seguinte define o destino.",
+      "detalhes": [
+        "Ações simples (armazenar no livre, sucatear) são executadas no EWM.",
+        "Ações complexas (devolver ao fornecedor, transferir para outra unidade) passam a responsabilidade ao ERP/S/4HANA, que cria o documento seguinte (ex.: pedido de transferência de devolução)."
+      ],
+      "resultado": "Tarefas de depósito ou documentos seguintes criados.",
+      "exemplo": "16 frascos → armazenar como livre; 4 → sucata."
+    },
+    {
+      "titulo": "Executar o destino físico",
+      "papel": "Operador de armazém",
+      "transacao": "/SCWM/RFUI",
+      "descricao": "O operador leva os itens aptos para a posição de armazenagem e os avariados para a área de sucata.",
+      "detalhes": [
+        "A armazenagem usa as estratégias normais de posição.",
+        "A sucata gera saída de estoque com o tipo de movimento correspondente."
+      ],
+      "resultado": "Estoque livre atualizado e sucata baixada.",
+      "exemplo": "16 frascos no tipo 0050; 4 baixados como sucata (custo R$ 32,00)."
+    },
+    {
+      "titulo": "Liberar o crédito ao cliente",
+      "papel": "Atendimento ao cliente",
+      "transacao": "VA02 · VF01",
+      "descricao": "Com a inspeção concluída, retira-se o bloqueio de faturamento e emite-se o crédito.",
+      "detalhes": [
+        "A política comercial decide se o crédito é integral ou só da parte apta.",
+        "No Brasil, a devolução exige NF-e de entrada (ou do cliente) com CFOP de devolução."
+      ],
+      "resultado": "Nota de crédito ao cliente lançada.",
+      "exemplo": "Crédito de 20 × R$ 25,00 = R$ 500,00 (política: crédito integral)."
+    }
+  ],
+  "documentos": [
+    { "nome": "Ordem de devolução (SD)", "tabelas": "VBAK · VBAP", "descricao": "Registra a devolução com referência à fatura.", "exemplo": "60000412" },
+    { "nome": "Remessa de entrada de devolução (EWM)", "tabelas": "/SCDL/DB_PROCH_I · /SCDL/DB_PROCI_I", "descricao": "Recebimento físico da devolução.", "exemplo": "180000777" },
+    { "nome": "Documento de inspeção", "tabelas": "QIE / QM", "descricao": "Decisão e ação seguinte por quantidade.", "exemplo": "Decisão apto/avariado" },
+    { "nome": "Documentos de material", "tabelas": "MATDOC", "descricao": "Entrada da devolução, transferência para livre e sucata.", "exemplo": "Movimentos 651, 453 e 551" },
+    { "nome": "Nota de crédito", "tabelas": "VBRK · VBRP", "descricao": "Crédito ao cliente após a inspeção.", "exemplo": "Fatura G2/RE de R$ 500,00" }
+  ],
+  "conceitos": [
+    { "termo": "Código de decisão", "explicacao": "Resultado da inspeção da devolução (ex.: apto, avariado)." },
+    { "termo": "Código de ação seguinte", "explicacao": "Destino do estoque para cada decisão (armazenar, sucatear, devolver ao fornecedor)." },
+    { "termo": "Advanced Returns Management (ARM)", "explicacao": "Solução do S/4HANA que integra ordem de devolução, inspeção, reembolso e logística da devolução com mais automação." },
+    { "termo": "Pedido de transferência de devolução (rSTO)", "explicacao": "Documento criado quando a devolução deve seguir para outra unidade da rede." }
+  ],
+  "transacoes": [
+    { "codigo": "VA01 (RE)", "descricao": "Ordem de devolução" },
+    { "codigo": "VL01N", "descricao": "Remessa de devolução" },
+    { "codigo": "/SCWM/PRDI", "descricao": "Processar a remessa de entrada de devolução" },
+    { "codigo": "/SCWM/QIDPR", "descricao": "Inspeção: decisão e ação seguinte" },
+    { "codigo": "/SCWM/RFUI", "descricao": "Executar armazenagem ou sucata no coletor" },
+    { "codigo": "VF01", "descricao": "Nota de crédito da devolução" }
+  ],
+  "configuracao": [
+    { "item": "Tipo de objeto de inspeção para devoluções", "onde": "SPRO › EWM › Processos interdepartamentais › Gestão de qualidade", "explicacao": "Ativa a criação de inspeção na remessa de devolução." },
+    { "item": "Grupo de códigos de decisão e ação seguinte", "onde": "SPRO › EWM › Gestão de qualidade › Resultado (configurações interprocessos)", "explicacao": "Define quais decisões e ações são permitidas; precisa estar sincronizado com o ERP." },
+    { "item": "Separar lançamento da decisão e da ação seguinte", "onde": "SPRO › EWM › Gestão de qualidade", "explicacao": "Pré-requisito para passar ações complexas ao ERP." },
+    { "item": "Tipo de ordem de devolução e categoria de item", "onde": "VOV8 / VOV7 (RE, REN)", "explicacao": "Define bloqueio de faturamento e tipo de remessa de devolução." }
+  ],
+  "integracao": [
+    { "com": "SD", "explicacao": "Ordem de devolução, remessa e nota de crédito; o EWM devolve o resultado da inspeção." },
+    { "com": "MM", "explicacao": "Entrada da devolução, transferência para livre e sucata geram documentos em MATDOC." },
+    { "com": "QM", "explicacao": "A inspeção de devoluções usa o QM do EWM (QIE) ou do S/4HANA." }
+  ],
+  "variantes": [
+    { "nome": "Devolução sem inspeção", "explicacao": "Itens de baixo valor voltam direto ao estoque livre ou à sucata." },
+    { "nome": "Devolução para outra unidade (rSTO)", "explicacao": "Itens enviados a um centro de reparo ou central de devoluções." },
+    { "nome": "Devolução com decisão externa (CRM)", "explicacao": "O status 'bloqueado conforme QM' mantém o estoque até um sistema externo decidir." }
+  ],
+  "caso": {
+    "titulo": "Devolução de 20 frascos com 4 avariados",
+    "contexto": "O cliente C100 devolve 20 frascos de shampoo (R$ 25,00 cada) recebidos com caixa amassada. A empresa dá crédito integral e decide no armazém o que pode ser revendido.",
+    "passos": [
+      "Atendimento cria a ordem RE 60000412 com referência à fatura 90012345 e bloqueio de faturamento; gera a remessa de devolução.",
+      "O recebimento confere 20 frascos e lança a entrada no EWM: estoque bloqueado na zona 9030.",
+      "O inspetor decide: 16 aptos (ação: armazenar como livre) e 4 avariados (ação: sucata).",
+      "O operador armazena os 16 no picking e leva os 4 para a área de sucata; o sistema baixa R$ 32,00 de custo (4 × R$ 8,00).",
+      "O atendimento retira o bloqueio e emite a nota de crédito de R$ 500,00; o fiscal emite a NF-e de devolução com o CFOP correto."
+    ]
+  },
+  "armadilhas": [
+    "Receber devolução como entrada normal: o estoque volta livre sem inspeção e produto avariado pode ser revendido.",
+    "Códigos de decisão diferentes entre EWM e ERP: a ação seguinte não é executada.",
+    "Emitir o crédito antes da inspeção: perde-se a chance de cobrar avarias do transportador.",
+    "Esquecer a NF-e de devolução: a entrada física acontece mas o fiscal fica irregular."
+  ],
+  "fixacao": {
+    "pergunta": "Na inspeção de devoluções do EWM, qual a diferença entre código de decisão e código de ação seguinte?",
+    "resposta": "O código de decisão registra o resultado da inspeção (apto, avariado, vencido). O código de ação seguinte define o destino do estoque para essa decisão (armazenar como livre, sucatear, devolver ao fornecedor, transferir); ações simples rodam no EWM e as complexas são passadas ao ERP."
+  },
+  "links": [
+    { "id": "proc-ewm-10-producao", "motivo": "Etapa anterior: abastecimento da produção." },
+    { "id": "proc-sd-13-devolucao", "motivo": "O processo de devolução do lado de vendas." },
+    { "id": "proc-ewm-09-qualidade", "motivo": "A mesma lógica de inspeção aplicada ao recebimento de compras." },
+    { "id": "proc-ewm-01-recebimento", "motivo": "O recebimento padrão, base do recebimento de devoluções." },
+    { "id": "proc-ewm-02-armazenagem", "motivo": "A armazenagem dos itens aptos." },
+    { "id": "guia-ewm-integracao", "motivo": "Reflexo dos movimentos do EWM no MM e no SD." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Quality Inspection with Returns in the Distribution Network (EWM 9.5)", "url": "https://help.sap.com/docs/r/3d97bec9bf1649099384bb8167df3cf2/9.5.0.2/en-US/b8ae1d65558f41aa875d961f487a68f8.html" },
+    { "titulo": "SAP Help – Advanced Returns Management (EWM)", "url": "https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT/3d97bec9bf1649099384bb8167df3cf2/570d7a28ff3e465d9780b3afcf1cab78.html" },
+    { "titulo": "SAP Help – Advanced Returns Management (S/4HANA)", "url": "https://help.sap.com/docs/PRODUCT_ID/9832125c23154a179bfa1784cdc9577a/70e9a188e3834dc782bfeeb8f88d5ea8.html" },
+    { "titulo": "SAP Help – Warehouse Request of the Returns Type", "url": "https://help.sap.com/saphelp_scm700_ehp01/helpdata/en/b3/cdcb53ad377114e10000000a174cb4/content.htm?no_cache=true" },
+    { "titulo": "SAP Help – Quality Management (QM) in EWM", "url": "https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT/3d97bec9bf1649099384bb8167df3cf2/02cccb53ad377114e10000000a174cb4.html" }
+  ],
+  "destaques_s4hana": [
+    "Advanced Returns Management (ARM) é o caminho recomendado no S/4HANA para devoluções com inspeção, reembolso e logística integrados.",
+    "No EWM embarcado, a remessa de devolução do SD chega ao EWM sem interface, no mesmo sistema.",
+    "Entrada da devolução, liberação e sucata ficam em MATDOC, com valores no Universal Journal."
+  ]
+}
