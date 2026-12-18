@@ -1,0 +1,99 @@
+{
+  "id": "guia-mm-investigar",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "MM",
+  "area": "Suporte (MM)",
+  "titulo": "Como investigar erros em MM: mensagens, tabelas-chave e onde olhar",
+  "curto": "Investigar erros em MM",
+  "publicado": "2026-12-18",
+  "nivel": "intermediário",
+  "resumo": "Decorar transações não resolve chamados; saber investigar resolve. Todo problema de MM pode ser atacado com o mesmo roteiro: ler a mensagem inteira (texto longo), ver o histórico do documento, conferir as tabelas e por fim a configuração. Este guia mostra onde olhar em cada etapa, quais tabelas importam no S/4HANA e como sair de uma mensagem de erro e chegar à causa sem depender de um desenvolvedor.",
+  "conceitos": [
+    { "termo": "Mensagem e texto longo", "explicacao": "Toda mensagem tem classe e número (ex.: M8 147, ME 083). O texto longo (clique duplo na mensagem ou botão de ajuda) explica a causa e quase sempre indica o Customizing a revisar." },
+    { "termo": "Tipo de mensagem", "explicacao": "E (erro, bloqueia), W (aviso, deixa seguir), I (informação), A (aborta). Várias mensagens de MM podem ter o tipo alterado no Customizing (ex.: tolerâncias e mensagens de compras)." },
+    { "termo": "Histórico do pedido", "explicacao": "Aba do item no ME23N que mostra entradas, faturas e estornos ligados ao pedido (tabela EKBE). É o primeiro lugar para entender 'por que a fatura não bate'." },
+    { "termo": "Documentos de modificação", "explicacao": "Registro de quem mudou o quê e quando (CDHDR/CDPOS). No ME23N: Ambiente › Modificações do item/cabeçalho." },
+    { "termo": "Tabelas-chave de MM no S/4HANA", "explicacao": "EKKO/EKPO (pedido), EBAN (requisição), EKBE (histórico), MATDOC (documentos de material), MARA/MARC/MARD e MBEW (material e avaliação), RBKP/RSEG (faturas). Consulta com SE16N ou SE16H." },
+    { "termo": "Autorização e erros técnicos", "explicacao": "SU53 mostra a última autorização que faltou; ST22 lista dumps; SM13 erros de atualização; SLG1 logs de aplicação." }
+  ],
+  "transacoes": [
+    { "codigo": "ME23N › Histórico do pedido", "descricao": "Entradas, faturas e estornos do item" },
+    { "codigo": "ME23N › Ambiente › Modificações", "descricao": "Quem alterou o pedido e quando" },
+    { "codigo": "SE16N / SE16H", "descricao": "Consultar tabelas (EKKO, EKPO, EKBE, MATDOC, RBKP)" },
+    { "codigo": "SE91", "descricao": "Ver classe e texto longo de uma mensagem" },
+    { "codigo": "MMBE / MB51", "descricao": "Estoque por nível e lista de documentos de material" },
+    { "codigo": "SU53", "descricao": "Última verificação de autorização que falhou" },
+    { "codigo": "ST22 / SM13 / SLG1", "descricao": "Dumps, erros de atualização e logs de aplicação" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Roteiro de investigação em MM",
+      "legenda": "Sempre na mesma ordem: mensagem, documento, dados, configuração, técnico.",
+      "passos": [
+        { "titulo": "Ler mensagem e texto longo", "papel": "Consultor MM", "transacao": "texto longo / SE91" },
+        { "titulo": "Ver histórico e modificações do documento", "papel": "Consultor MM", "transacao": "ME23N" },
+        { "titulo": "Conferir dados nas tabelas", "papel": "Consultor MM", "transacao": "SE16N" },
+        { "titulo": "Revisar a configuração indicada", "papel": "Consultor MM", "transacao": "SPRO / OMR6 / OBYC" },
+        { "titulo": "Descartar autorização ou erro técnico", "papel": "Consultor MM / Basis", "transacao": "SU53 / ST22" }
+      ]
+    },
+    {
+      "tipo": "hierarquia",
+      "titulo": "Onde está cada dado de MM no S/4HANA",
+      "legenda": "Tabelas que respondem a 90% das perguntas.",
+      "raiz": {
+        "nome": "Dados de MM", "sub": "S/4HANA",
+        "filhos": [
+          { "nome": "Compras", "sub": "documentos", "filhos": [ { "nome": "EBAN · EKKO · EKPO", "sub": "requisição e pedido" }, { "nome": "EKBE", "sub": "histórico do pedido" } ] },
+          { "nome": "Estoque", "sub": "movimentos e saldos", "filhos": [ { "nome": "MATDOC", "sub": "documentos de material" }, { "nome": "MARD · MBEW", "sub": "saldo e avaliação" } ] },
+          { "nome": "Faturas", "sub": "verificação", "filhos": [ { "nome": "RBKP · RSEG", "sub": "cabeçalho e item" } ] },
+          { "nome": "Rastreio", "sub": "quem mudou", "filhos": [ { "nome": "CDHDR · CDPOS", "sub": "documentos de modificação" } ] }
+        ]
+      }
+    }
+  ],
+  "caso": {
+    "titulo": "\"A fatura do pedido 4500001234 está bloqueada e o fornecedor cobra\"",
+    "contexto": "Contas a pagar diz que a fatura de R$ 10.300,00 está bloqueada para pagamento. O pedido é de 100 un a R$ 100,00.",
+    "passos": [
+      "No ME23N, aba Histórico do pedido: entrada de 100 un (R$ 10.000,00) e fatura de 100 un a R$ 103,00 (R$ 10.300,00). Diferença de 3% no preço.",
+      "Em Ambiente › Modificações: o comprador alterou o preço de R$ 103,00 para R$ 100,00 dois dias depois de enviar o pedido ao fornecedor. O fornecedor faturou o preço original.",
+      "Na SE16N, RBKP mostra a fatura com bloqueio de pagamento e RSEG o item com indicador de bloqueio por preço (motivo P).",
+      "Na OMR6, a tolerância de preço da empresa é 2%: o bloqueio está correto.",
+      "Resolução: compras confirma com o fornecedor o preço válido; ou o fornecedor emite carta de correção/crédito de R$ 300,00, ou compras aprova a diferença e o pagamento é liberado na MRBR."
+    ]
+  },
+  "armadilhas": [
+    "Ler só o título da mensagem: a causa e o caminho de configuração estão no texto longo.",
+    "Pedir ao ABAP para depurar antes de olhar histórico, modificações e tabelas.",
+    "Consultar tabelas antigas de totais de estoque no S/4HANA: os valores vêm de MATDOC; use MMBE/MB51 ou as views do sistema.",
+    "Esquecer a SU53: muitos 'erros' são falta de autorização do usuário.",
+    "Alterar dado em produção pela SE16N: é auditável e pode corromper o documento. Corrija pela transação de negócio."
+  ],
+  "fixacao": {
+    "pergunta": "Qual a ordem recomendada para investigar um erro em MM e qual ferramenta usar em cada passo?",
+    "resposta": "1) Mensagem e texto longo (clique na mensagem, SE91). 2) Histórico e modificações do documento (ME23N). 3) Dados nas tabelas (SE16N: EKKO, EKPO, EKBE, MATDOC, RBKP). 4) Configuração indicada (SPRO, OMR6, OBYC). 5) Autorização e técnico (SU53, ST22, SM13)."
+  },
+  "links": [
+    { "id": "guia-mm-customizing", "motivo": "Etapa anterior: o Customizing que a investigação costuma apontar." },
+    { "id": "base-projeto", "motivo": "Próxima etapa: como um projeto SAP é organizado." },
+    { "id": "proc-mm-06-monitoramento", "motivo": "Monitoramento de pedidos, primeiro passo antes de investigar." },
+    { "id": "proc-mm-12-fatura", "motivo": "Faturas bloqueadas são o chamado mais comum." },
+    { "id": "guia-mm-fechamento", "motivo": "No fechamento a investigação da GR/IR usa o mesmo roteiro." },
+    { "id": "guia-sd-investigar", "motivo": "O roteiro equivalente em vendas." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Create Purchase Order – Advanced (ME21N, ME22N, ME23N)", "url": "https://help.sap.com/docs/sap_s4hana_on-premise/af9ef57f504840d2b81be8667206d485/28f492016a52485784d85b7a31f7542d.html" },
+    { "titulo": "SAP Help – Purchase Order (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/af9ef57f504840d2b81be8667206d485/7e80b65334e6b54ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Problems with Sending Messages", "url": "https://help.sap.com/docs/SAP_ERP/3eb91abaa20c4dc696ab706d9d50cb74/ed9fc577598e49338f549148ee2fc677.html" },
+    { "titulo": "SAP Help – Message Type", "url": "https://help.sap.com/docs/SAP_ERP_SPV/967e1c2a6a8c4183b7e07d28e7574445/fb7db65334e6b54ce10000000a174cb4.html" },
+    { "titulo": "SAP Support Content – Error M8147 Account Determination", "url": "https://help.sap.com/docs/SUPPORT_CONTENT/spmm/3362168039.html" }
+  ],
+  "destaques_s4hana": [
+    "Movimentos de estoque estão em MATDOC; as antigas MKPF/MSEG e tabelas de totais viraram views de compatibilidade.",
+    "Fornecedor é Business Partner: para investigar dados do fornecedor, use a transação BP (LFA1 continua existindo, alimentada pelo BP).",
+    "Apps Fiori de compras (Manage Purchase Orders, Monitor Purchase Order Items) mostram histórico e situações em um só lugar."
+  ]
+}

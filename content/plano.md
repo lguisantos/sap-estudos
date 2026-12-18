@@ -13,7 +13,7 @@ temas novos quando o mercado trouxer algo relevante.
 - [ ] Central Finance e SAP S/4HANA Finance para grupos
 - [x] Reforma tributária brasileira (IBS/CBS) no S/4HANA: o que muda no fiscal (2026-11-20)
 - [ ] Reforma tributária em 2027: CBS efetiva, fim de PIS/COFINS e regras de crédito no SAP
-- [ ] Advanced ATP e gestão de disponibilidade em vendas
+- [x] Advanced ATP e gestão de disponibilidade em vendas (2026-12-18)
 - [ ] Gestão de armazém: EWM embarcado x decentralizado
 - [ ] RISE with SAP e GROW with SAP: modelos de contratação e impacto em projetos
 - [x] Fim da manutenção do ECC: prazos e caminhos de migração (2026-12-04)
@@ -54,3 +54,4 @@ ondas, reabastecimento, inventário). As 8 etapas "em breve" estão no `trilhas.
 - 2026-11-27: guia-mm-fechamento (MM), guia-sd-fechamento (SD), proc-ewm-09-qualidade (EWM).
 - 2026-12-04: guia-mm-servicos (MM), guia-sd-intercompany (SD), proc-ewm-10-producao (EWM).
 - 2026-12-11: guia-mm-customizing (MM), guia-sd-customizing (SD), proc-ewm-11-devolucoes (EWM).
+- 2026-12-18: guia-mm-investigar (MM), guia-sd-investigar (SD), proc-ewm-12-cross-docking (EWM).

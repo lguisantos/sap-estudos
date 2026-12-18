@@ -1,0 +1,99 @@
+{
+  "id": "guia-sd-investigar",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "SD",
+  "area": "Suporte (SD)",
+  "titulo": "Como investigar erros em SD: incompletude, análise de preço, fluxo de documentos e tabelas",
+  "curto": "Investigar erros em SD",
+  "publicado": "2026-12-18",
+  "nivel": "intermediário",
+  "resumo": "Em vendas, quase toda reclamação cai em quatro perguntas: falta algum dado (incompletude)? O preço veio de onde (análise de preço)? Em que ponto do fluxo o documento parou (fluxo de documentos)? O que está gravado nas tabelas? Com essas quatro ferramentas o consultor SD sai de \"o pedido não foi faturado\" e chega à causa em minutos.",
+  "conceitos": [
+    { "termo": "Log de incompletude", "explicacao": "Lista dos campos obrigatórios que faltam no documento (Editar › Log de incompletude). A ordem pode ser salva incompleta, mas etapas seguintes ficam bloqueadas; ex.: sem condição de pagamento dá para remeter, mas não faturar. Itens incompletos ficam na tabela VBUV." },
+    { "termo": "Análise de preço", "explicacao": "No item da ordem (VA02/VA03 › Condições › Análise) mostra, condição por condição, que sequência de acesso foi lida, qual registro foi encontrado ou por que não foi." },
+    { "termo": "Fluxo de documentos", "explicacao": "Mostra documentos anteriores e seguintes (cotação → ordem → remessa → saída → fatura → contabilidade) com status. Tabela VBFA." },
+    { "termo": "Status do documento", "explicacao": "Status de remessa, de separação, de faturamento e de crédito. No S/4HANA ficam nas próprias tabelas do documento (VBAK/VBAP, LIKP/LIPS), não mais em VBUK/VBUP." },
+    { "termo": "Tabelas-chave de SD no S/4HANA", "explicacao": "VBAK/VBAP/VBEP (ordem), LIKP/LIPS (remessa), VBRK/VBRP (fatura), VBFA (fluxo), PRCD_ELEMENTS (condições de preço, substitui KONV), VBUV (incompletude)." }
+  ],
+  "transacoes": [
+    { "codigo": "VA03 › Editar › Log de incompletude", "descricao": "Campos que faltam na ordem" },
+    { "codigo": "V.02 / app List Incomplete Sales Documents", "descricao": "Lista de documentos incompletos" },
+    { "codigo": "VA03 › Item › Condições › Análise", "descricao": "Análise de preço por condição" },
+    { "codigo": "VA03 › Fluxo de documentos", "descricao": "Documentos anteriores e seguintes com status" },
+    { "codigo": "App Track Sales Orders", "descricao": "Status de expedição, faturamento e fluxo no Fiori" },
+    { "codigo": "SE16N", "descricao": "VBAK, VBAP, LIKP, VBRK, VBFA, PRCD_ELEMENTS" },
+    { "codigo": "VA03 › Ambiente › Modificações", "descricao": "Quem alterou a ordem e quando" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Roteiro: \"o pedido não foi faturado\"",
+      "legenda": "Siga o fluxo até achar onde parou; depois descubra por quê.",
+      "passos": [
+        { "titulo": "Abrir o fluxo de documentos", "papel": "Consultor SD", "transacao": "VA03" },
+        { "titulo": "Ver o log de incompletude", "papel": "Consultor SD", "transacao": "VA03" },
+        { "titulo": "Conferir bloqueios e status de crédito", "papel": "Consultor SD", "transacao": "VA03 / VKM1" },
+        { "titulo": "Analisar o preço do item", "papel": "Consultor SD", "transacao": "Análise de preço" },
+        { "titulo": "Conferir tabelas e modificações", "papel": "Consultor SD", "transacao": "SE16N" }
+      ]
+    },
+    {
+      "tipo": "hierarquia",
+      "titulo": "Tabelas de SD por documento",
+      "legenda": "O fluxo VBFA liga todas.",
+      "raiz": {
+        "nome": "Documentos de SD", "sub": "S/4HANA",
+        "filhos": [
+          { "nome": "Ordem", "sub": "VBAK · VBAP · VBEP", "filhos": [ { "nome": "Preço", "sub": "PRCD_ELEMENTS" }, { "nome": "Incompletude", "sub": "VBUV" } ] },
+          { "nome": "Remessa", "sub": "LIKP · LIPS" },
+          { "nome": "Fatura", "sub": "VBRK · VBRP" },
+          { "nome": "Fluxo", "sub": "VBFA" }
+        ]
+      }
+    }
+  ],
+  "caso": {
+    "titulo": "\"O pedido 12345 saiu do armazém mas não foi faturado\"",
+    "contexto": "Ordem 12345 do cliente C100, 50 un a R$ 40,00 (R$ 2.000,00). A remessa saiu há 3 dias; a fatura não aparece no relatório.",
+    "passos": [
+      "Fluxo de documentos: ordem → remessa 80001234 com saída lançada; nenhuma fatura. O documento parou entre remessa e fatura.",
+      "Log de incompletude da ordem: falta a condição de pagamento no cabeçalho. Remessa é permitida, faturamento não.",
+      "Modificações da ordem: o vendedor apagou a condição de pagamento ao trocar o pagador. No BP, o novo pagador não tem condição de pagamento na área de vendas.",
+      "Análise de preço do item: PR00 R$ 40,00 encontrado; preço não é o problema.",
+      "Correção: incluir a condição de pagamento no BP do pagador e na ordem; rodar a VF04 com a remessa. Fatura de R$ 2.000,00 criada; para o futuro, tornar o campo obrigatório no BP."
+    ]
+  },
+  "armadilhas": [
+    "Olhar VBUK/VBUP no S/4HANA: os status estão em VBAK/VBAP e LIKP/LIPS.",
+    "Procurar preço na KONV: no S/4HANA as condições estão em PRCD_ELEMENTS.",
+    "Atualizar o preço sem analisar: o novo preço pode esconder a causa (registro vencido, escala errada).",
+    "Esquecer o crédito: ordens bloqueadas por crédito não aparecem como incompletas.",
+    "No Fiori (Manage Sales Orders) a análise de preço pode não estar disponível; use VA02/VA03."
+  ],
+  "fixacao": {
+    "pergunta": "Uma ordem foi remetida mas não pode ser faturada. Quais duas ferramentas você abre primeiro e o que procura em cada uma?",
+    "resposta": "O fluxo de documentos, para ver onde o processo parou (há remessa com saída, sem fatura), e o log de incompletude, para ver se falta um campo exigido para faturar (ex.: condição de pagamento). Depois, conferir bloqueio de faturamento e crédito."
+  },
+  "links": [
+    { "id": "guia-sd-customizing", "motivo": "Etapa anterior: o Customizing que define incompletude e cópia." },
+    { "id": "base-projeto", "motivo": "Próxima etapa: como um projeto SAP é organizado." },
+    { "id": "proc-sd-06-monitoramento", "motivo": "Monitoramento de ordens, primeiro passo antes de investigar." },
+    { "id": "proc-sd-04-preco", "motivo": "A análise de preço depende de entender o procedimento de cálculo." },
+    { "id": "guia-sd-fechamento", "motivo": "No fechamento o mesmo roteiro explica faturas faltando." },
+    { "id": "guia-mm-investigar", "motivo": "O roteiro equivalente em compras." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Structure and Data in a Sales Document", "url": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/a376cd9ea00d476b96f18dea1247e6a5/b364b65334e6b54ce10000000a174cb4.html" },
+    { "titulo": "SAP Help – Feature Comparison for Creating, Changing, and Displaying Sales Orders", "url": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/a376cd9ea00d476b96f18dea1247e6a5/756fbea3c5974da489b8bd41e39cfdac.html?locale=en-US&q=sales+bom" },
+    { "titulo": "SAP Help – Missing fields in incomplete sales document items (Process Insights)", "url": "https://help.sap.com/docs/signavio-process-insights/discovery-edition-guide/missing-fields-in-incomplete-sales-document-items" },
+    { "titulo": "SAP Help – Sales and Distribution Monitor (2025)", "url": "https://help.sap.com/doc/650a1d76a07c4c82933e289e6ad7bae2/2025.1/en-US/SDM-EN_1.pdf" },
+    { "titulo": "SAP Help – Sales Basis: SD Document Flow", "url": "https://help.sap.com/docs/SAP_ERP/611aa90786d3433b8e1f9be5ddb6a8c1/1967ce53118d4308e10000000a174cb4.html?version=6.17.latest" },
+    { "titulo": "SAP Help – CDS Views for Sales", "url": "https://help.sap.com/docs/SAP_S4HANA_CLOUD/a376cd9ea00d476b96f18dea1247e6a5/87fae757dc3bf032e10000000a441470.html" }
+  ],
+  "destaques_s4hana": [
+    "Status saíram de VBUK/VBUP e estão nas tabelas do próprio documento.",
+    "Condições de preço estão em PRCD_ELEMENTS, não em KONV.",
+    "Apps Track Sales Orders e List Incomplete Sales Documents dão a mesma visão no Fiori; a análise de preço continua mais completa na VA02/VA03."
+  ]
+}

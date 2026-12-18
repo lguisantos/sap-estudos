@@ -1,0 +1,92 @@
+{
+  "id": "2026-12-18-funcional-aatp",
+  "tipo": "semanal",
+  "trilha": "funcional",
+  "area": "SD / Supply Chain",
+  "titulo": "Advanced ATP no S/4HANA: alocação de produto, backorder e liberação para remessa",
+  "curto": "Advanced ATP (aATP)",
+  "publicado": "2026-12-18",
+  "nivel": "intermediário",
+  "resumo": "Prometer data de entrega é fácil; cumprir quando o estoque é escasso é difícil. O advanced ATP (aATP) do S/4HANA junta verificação de disponibilidade, alocação de produto (cotas por cliente ou região), reprocessamento de backorder (BOP) e liberação para remessa. Para o consultor SD, é a resposta moderna à pergunta \"quem recebe primeiro quando falta produto?\". As versões recentes trouxeram reprocessamento disparado por eventos e confirmação por quantidade total na alocação.",
+  "conceitos": [
+    { "termo": "aATP", "explicacao": "Advanced Available-to-Promise: conjunto de funções do S/4HANA para verificar disponibilidade e confirmar quantidades e datas, substituindo e ampliando o ATP clássico do ECC." },
+    { "termo": "Alocação de produto", "explicacao": "Cota de quantidade por característica (cliente, região, canal) e período. Ex.: cliente A pode receber até 300 un por semana de um produto escasso." },
+    { "termo": "Backorder processing (BOP)", "explicacao": "Reavalia confirmações existentes quando oferta ou demanda mudam, por segmentos e regras de prioridade (ganha, redistribui, perde). Evita confirmar mais do que existe." },
+    { "termo": "Release for Delivery", "explicacao": "App que deixa o planejador priorizar documentos com material escasso antes de liberá-los para remessa." },
+    { "termo": "Availability Change Response", "explicacao": "Novidade da versão 2025 FPS02 (segundo blog da SAP): mudanças de oferta disparam reavaliação das ordens impactadas por eventos." }
+  ],
+  "transacoes": [
+    { "codigo": "App Configure BOP Segment / BOP Variant", "descricao": "Definir segmentos e regras do backorder" },
+    { "codigo": "App Schedule BOP Run", "descricao": "Agendar o reprocessamento de backorder" },
+    { "codigo": "App Release for Delivery", "descricao": "Priorizar e liberar ordens com material escasso" },
+    { "codigo": "App Interactive Backorder Processing", "descricao": "Ajustar confirmações manualmente" },
+    { "codigo": "VA01 / CO09", "descricao": "Ver o resultado da verificação na ordem e a visão de disponibilidade" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Produto escasso com aATP",
+      "legenda": "Verificação na ordem, cota por cliente, reavaliação e liberação.",
+      "passos": [
+        { "titulo": "Ordem verifica disponibilidade", "papel": "Vendas", "transacao": "VA01" },
+        { "titulo": "Alocação limita a cota do cliente", "papel": "Sistema (aATP)", "transacao": "Product Allocation" },
+        { "titulo": "Oferta muda (atraso do fornecedor)", "papel": "Compras", "transacao": "ME22N" },
+        { "titulo": "BOP redistribui as confirmações", "papel": "Planejador", "transacao": "Schedule BOP Run" },
+        { "titulo": "Priorizar e liberar para remessa", "papel": "Planejador", "transacao": "Release for Delivery" }
+      ]
+    },
+    {
+      "tipo": "hierarquia",
+      "titulo": "Peças do aATP",
+      "legenda": "Cada peça resolve uma parte do problema de escassez.",
+      "raiz": {
+        "nome": "aATP", "sub": "S/4HANA",
+        "filhos": [
+          { "nome": "Verificação de disponibilidade", "sub": "na ordem" },
+          { "nome": "Alocação de produto", "sub": "cotas" },
+          { "nome": "Backorder processing", "sub": "reavaliar", "filhos": [ { "nome": "Interactive BOP", "sub": "ajuste manual" } ] },
+          { "nome": "Release for Delivery", "sub": "priorizar" }
+        ]
+      }
+    }
+  ],
+  "caso": {
+    "titulo": "Lançamento de um perfume com estoque limitado",
+    "contexto": "Uma indústria lança um perfume com 1.000 unidades na primeira semana e pedidos de 1.600. Clientes estratégicos devem receber primeiro.",
+    "passos": [
+      "Configura-se alocação de produto: 400 un para o cliente A (estratégico), 300 para B e 300 para os demais.",
+      "Pedidos entram: A pede 500 (confirma 400), B pede 400 (confirma 300), outros 700 (confirmam 300).",
+      "O fornecedor de frascos atrasa e a oferta cai para 800 un. O BOP roda à noite com a regra: A 'ganha', B 'redistribui', demais 'perdem'.",
+      "Resultado: A mantém 400, B fica com 300, demais com 100. Ninguém tem confirmação acima do estoque.",
+      "No Release for Delivery, o planejador prioriza as ordens de A para remessa no dia seguinte."
+    ]
+  },
+  "armadilhas": [
+    "Rodar BOP sem segmentos e prioridades acordados com o comercial: o sistema redistribui de um jeito que ninguém aprovou.",
+    "Achar que alocação reserva estoque: ela limita confirmação, não separa estoque físico.",
+    "Confiar em novidades de versão só por blogs: confira nas notas de versão da sua release."
+  ],
+  "fixacao": {
+    "pergunta": "Qual a diferença entre alocação de produto e backorder processing no aATP?",
+    "resposta": "A alocação limita quanto cada cliente, região ou canal pode ter confirmado num período (cota). O backorder processing reavalia confirmações já existentes quando oferta ou demanda mudam, redistribuindo conforme prioridades."
+  },
+  "novidades": [
+    { "titulo": "Release Highlights 2025 FPS02: advanced ATP", "resumo": "Blog da SAP sobre a 2025 FPS02 da edição privada: Availability Change Response (reavaliação disparada por eventos de oferta), alocação por quantidade total (sem confirmações parciais), confirmações por alternativas no Interactive BOP e API OData para atualização de confirmações em massa.", "fonte": "SAP Community (blog da SAP)", "url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/release-highlights-2025-fps02-advanced-atp-in-sap-cloud-erp-private-edition/ba-p/14503397" },
+    { "titulo": "Backorder Processing na documentação oficial", "resumo": "A SAP Help descreve o BOP como reação a mudanças de disponibilidade para evitar confirmações acima do disponível.", "fonte": "SAP Help Portal", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/f132c385e0234fe68ae9ff35b2da178c/73a1a457ef816b10e10000000a441470.html" },
+    { "titulo": "Release for Delivery", "resumo": "App para priorizar documentos com materiais de disponibilidade limitada antes da logística.", "fonte": "SAP Help Portal", "url": "https://help.sap.com/docs/PRODUCT_ID/f132c385e0234fe68ae9ff35b2da178c/aa1e635779d88467e10000000a4450e5.html" }
+  ],
+  "links": [
+    { "id": "proc-sd-03-disponibilidade", "motivo": "A verificação de disponibilidade clássica, base do aATP." },
+    { "id": "proc-sd-02-ordem", "motivo": "A ordem de venda é onde a confirmação acontece." },
+    { "id": "proc-sd-09-remessa", "motivo": "Release for Delivery decide o que vira remessa." },
+    { "id": "2026-12-04-funcional-fim-ecc", "motivo": "Edição funcional anterior: o aATP é uma das razões de valor para sair do ECC." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Backorder Processing (CA-ATP-BOP)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/f132c385e0234fe68ae9ff35b2da178c/73a1a457ef816b10e10000000a441470.html" },
+    { "titulo": "SAP Help – Advanced Available-to-Promise Processing", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/4c6c3c99e6e94a92a626f424add61cba/c8ad1dcae1cb49f2a61935d666c97ace.html?version=100" },
+    { "titulo": "SAP Help – App for Interactive Backorder Processing", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/f132c385e0234fe68ae9ff35b2da178c/76fc139a9a8a4dad809c36b1a337a5f6.html" },
+    { "titulo": "SAP Help – Release for Delivery", "url": "https://help.sap.com/docs/PRODUCT_ID/f132c385e0234fe68ae9ff35b2da178c/aa1e635779d88467e10000000a4450e5.html" },
+    { "titulo": "SAP Help – Backorder Processing (S/4HANA Cloud)", "url": "https://help.sap.com/docs/sap_s4hana_cloud/32da8359c8ee4e8b8e8c5e15cacba5aa/2a7db74efff042beae7185a6ddf8f9d7.html" },
+    { "titulo": "SAP Community – Release Highlights 2025 FPS02: advanced ATP", "url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/release-highlights-2025-fps02-advanced-atp-in-sap-cloud-erp-private-edition/ba-p/14503397" }
+  ]
+}

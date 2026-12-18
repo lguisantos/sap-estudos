@@ -1,0 +1,159 @@
+{
+  "id": "proc-ewm-12-cross-docking",
+  "tipo": "processo",
+  "trilha": "funcional",
+  "modulo": "EWM",
+  "ordem": 12,
+  "publicado": "2026-12-18",
+  "area": "Cross-docking (EWM)",
+  "curto": "Cross-docking",
+  "nivel": "avançado",
+  "titulo": "Cross-docking: do recebimento direto para a expedição",
+  "resumo": "Cross-docking é levar o produto da doca de recebimento direto para a área de expedição, sem armazenar. Reduz manuseio, posições ocupadas e tempo até o cliente. No EWM há variantes: o cross-docking oportunista disparado pelo próprio EWM (ao criar a tarefa de armazenagem, ele verifica se há remessa de saída esperando o mesmo produto) e as variantes disparadas por planejamento externo, como push deployment e pick from goods receipt (com SAP APO, no cenário descentralizado). Este processo foca no oportunista do EWM, que vale para embarcado e descentralizado.",
+  "quando": [
+    "Centros de distribuição com pedidos de saída esperando produto que está chegando.",
+    "Produtos de alto giro ou perecíveis que não devem ocupar posição.",
+    "Redes de distribuição com reabastecimento entre armazéns (push deployment)."
+  ],
+  "prerequisitos": [
+    "Cross-docking oportunista ativo para o tipo de processo de depósito e o número de depósito.",
+    "Remessa de saída aberta para o mesmo produto (e lote, quando houver).",
+    "Áreas de preparação de expedição (staging) e docas configuradas.",
+    "Recebimento confirmado (o EWM só considera itens com entrada confirmada)."
+  ],
+  "fluxo": [
+    {
+      "titulo": "Remessa de saída aguardando produto",
+      "papel": "Planejador de expedição",
+      "transacao": "/SCWM/PRDO",
+      "descricao": "Uma ordem de venda gera remessa de saída para um produto sem estoque suficiente no armazém.",
+      "detalhes": [
+        "A remessa fica aberta, sem tarefa de separação, por falta de estoque.",
+        "O planejamento sabe que há um caminhão chegando com o produto."
+      ],
+      "resultado": "Remessa de saída aberta esperando estoque.",
+      "exemplo": "Remessa 80001500: 40 caixas de shampoo para o cliente C100."
+    },
+    {
+      "titulo": "Receber o caminhão e lançar a entrada",
+      "papel": "Recebimento",
+      "transacao": "/SCWM/PRDI",
+      "descricao": "O produto chega e a entrada é lançada na remessa de entrada.",
+      "detalhes": [
+        "A SAP recomenda lançar a entrada antes de descarregar quando se quer decidir o cross-docking com a carga inteira.",
+        "Pode haver atraso de armazenagem configurado para dar tempo de decidir o destino."
+      ],
+      "resultado": "Estoque recebido na zona de recebimento.",
+      "exemplo": "100 caixas de shampoo na zona 9010."
+    },
+    {
+      "titulo": "EWM detecta a oportunidade",
+      "papel": "Sistema EWM",
+      "transacao": "tarefa de armazenagem",
+      "descricao": "Ao criar a tarefa de armazenagem, o EWM procura remessas de saída abertas com o mesmo produto, lote e quantidade.",
+      "detalhes": [
+        "Só itens com entrada confirmada entram na verificação.",
+        "Unidades de depósito (HU) não são divididas: o casamento é por quantidade compatível."
+      ],
+      "resultado": "Parte da quantidade é destinada à expedição em vez da armazenagem.",
+      "exemplo": "40 caixas casadas com a remessa 80001500; 60 seguem para armazenagem."
+    },
+    {
+      "titulo": "Mover direto para a área de expedição",
+      "papel": "Operador de armazém",
+      "transacao": "/SCWM/RFUI",
+      "descricao": "O operador leva as caixas casadas da zona de recebimento até a área de preparação da doca de saída.",
+      "detalhes": [
+        "Uma única tarefa substitui armazenagem + separação.",
+        "As caixas restantes seguem a armazenagem normal."
+      ],
+      "resultado": "Produto na área de expedição, alocado à remessa.",
+      "exemplo": "40 caixas na staging da doca 05."
+    },
+    {
+      "titulo": "Carregar e lançar a saída",
+      "papel": "Expedição",
+      "transacao": "/SCWM/PRDO",
+      "descricao": "O produto é carregado e a saída de mercadorias é lançada na remessa de saída.",
+      "detalhes": [
+        "No MM, a entrada e a saída aparecem normalmente; não há movimento especial de cross-docking.",
+        "A fatura e a NF-e seguem o fluxo normal de vendas."
+      ],
+      "resultado": "Remessa de saída concluída no mesmo dia do recebimento.",
+      "exemplo": "40 caixas saem para o cliente C100 às 15h."
+    }
+  ],
+  "documentos": [
+    { "nome": "Remessa de entrada (EWM)", "tabelas": "/SCDL/DB_PROCH_I · /SCDL/DB_PROCI_I", "descricao": "Recebimento do produto.", "exemplo": "180000900" },
+    { "nome": "Remessa de saída (EWM)", "tabelas": "/SCDL/DB_PROCH_O · /SCDL/DB_PROCI_O", "descricao": "Pedido do cliente que recebe o produto.", "exemplo": "80001500" },
+    { "nome": "Tarefa de cross-docking", "tabelas": "/SCWM/ORDIM_O · /SCWM/ORDIM_C", "descricao": "Movimento do recebimento direto para a expedição.", "exemplo": "Tarefa 400002010" },
+    { "nome": "Documentos de material", "tabelas": "MATDOC", "descricao": "Entrada (101) e saída (601) normais no MM.", "exemplo": "Mesmo dia" }
+  ],
+  "conceitos": [
+    { "termo": "Cross-docking oportunista (EWM)", "explicacao": "Decidido pelo EWM na criação da tarefa de armazenagem, ao achar remessa de saída para o mesmo produto." },
+    { "termo": "Push deployment (PD)", "explicacao": "Envio rápido do produto recebido a outros armazéns da rede, decidido pelo planejamento (SAP APO no cenário clássico)." },
+    { "termo": "Pick from goods receipt (PFGR)", "explicacao": "Separar direto da zona de recebimento para confirmar uma ordem que ainda não tinha disponibilidade." },
+    { "termo": "Atraso de armazenagem", "explicacao": "Tempo em que o EWM segura a criação da tarefa de armazenagem para dar chance ao cross-docking." }
+  ],
+  "transacoes": [
+    { "codigo": "/SCWM/PRDI", "descricao": "Remessa de entrada" },
+    { "codigo": "/SCWM/PRDO", "descricao": "Remessa de saída" },
+    { "codigo": "/SCWM/RFUI", "descricao": "Executar a tarefa no coletor" },
+    { "codigo": "/SCWM/MON", "descricao": "Acompanhar tarefas e remessas" }
+  ],
+  "configuracao": [
+    { "item": "Ativar cross-docking oportunista", "onde": "SPRO › EWM › Processos interdepartamentais › Cross-docking", "explicacao": "Define em quais tipos de processo e depósitos o EWM procura oportunidades." },
+    { "item": "Atraso de armazenagem", "onde": "SPRO › EWM › Recebimento › Tipo de processo de depósito", "explicacao": "Dá tempo para a decisão de cross-docking antes da armazenagem." },
+    { "item": "Áreas de preparação e docas", "onde": "SPRO › EWM › Estrutura mestre", "explicacao": "Destino das tarefas de cross-docking." }
+  ],
+  "integracao": [
+    { "com": "SD", "explicacao": "A remessa de saída vem da ordem de venda; a saída lançada libera o faturamento." },
+    { "com": "MM", "explicacao": "Entrada e saída aparecem normalmente em MATDOC." },
+    { "com": "SCM/APO", "explicacao": "Push deployment e pick from goods receipt dependem de decisão do planejamento (cenário descentralizado)." }
+  ],
+  "variantes": [
+    { "nome": "Push deployment", "explicacao": "O produto recebido segue para outros armazéns da rede sem armazenar." },
+    { "nome": "Pick from goods receipt", "explicacao": "Separação direto do recebimento para uma ordem sem disponibilidade." },
+    { "nome": "Cross-docking de distribuição de mercadorias (varejo)", "explicacao": "Mercadoria comprada para várias lojas é distribuída na doca." }
+  ],
+  "caso": {
+    "titulo": "Caminhão de shampoo chegando com pedido pendente",
+    "contexto": "O CD SP01 tem a remessa 80001500 do cliente C100 (40 caixas) parada por falta de estoque. Às 10h chegam 100 caixas do fornecedor.",
+    "passos": [
+      "O recebimento lança a entrada das 100 caixas antes de descarregar.",
+      "Ao criar as tarefas de armazenagem, o EWM encontra a remessa 80001500 e casa 40 caixas (2 paletes de 20).",
+      "O operador leva os 2 paletes da zona 9010 direto para a staging da doca 05; os outros 3 paletes vão para o porta-paletes.",
+      "A expedição carrega às 15h e lança a saída: o cliente recebe no dia seguinte, um dia antes do previsto.",
+      "Ganho: 2 movimentos a menos por palete (armazenar e separar) e 2 posições livres."
+    ]
+  },
+  "armadilhas": [
+    "Lançar a entrada só depois de descarregar e armazenar: a oportunidade passa.",
+    "Esperar divisão de HU: o EWM não divide a unidade para casar quantidade.",
+    "Confundir cross-docking oportunista (EWM) com push deployment (decisão do planejamento).",
+    "Não configurar atraso de armazenagem: tarefas de armazenagem são criadas antes da checagem."
+  ],
+  "fixacao": {
+    "pergunta": "Quando o EWM verifica uma oportunidade de cross-docking oportunista e quais itens ele considera?",
+    "resposta": "Na criação da tarefa de armazenagem, verificando se há remessa de saída aberta com o mesmo produto, lote e quantidade. Só considera itens com entrada confirmada e não divide unidades de depósito."
+  },
+  "links": [
+    { "id": "proc-ewm-11-devolucoes", "motivo": "Etapa anterior: devoluções." },
+    { "id": "proc-ewm-01-recebimento", "motivo": "O recebimento onde o cross-docking começa." },
+    { "id": "proc-ewm-03-expedicao", "motivo": "A expedição onde o cross-docking termina." },
+    { "id": "proc-ewm-02-armazenagem", "motivo": "A armazenagem que o cross-docking evita." },
+    { "id": "proc-sd-09-remessa", "motivo": "A remessa de saída que recebe o produto." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Cross-Docking (CD), EWM", "url": "https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT/3d97bec9bf1649099384bb8167df3cf2/47da5e09338a3c84e10000000a42189c.html" },
+    { "titulo": "SAP Help – Opportunistic Cross-Docking", "url": "https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT/3d97bec9bf1649099384bb8167df3cf2/8388d27204b548749110870037b98182.html" },
+    { "titulo": "SAP Help – Push Deployment (PD) and Pick from Goods Receipt (PFGR)", "url": "https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT/3d97bec9bf1649099384bb8167df3cf2/47da7ef8338a3c84e10000000a42189c.html" },
+    { "titulo": "SAP Help – EWM-Triggered Opportunistic Cross-Docking", "url": "https://help.sap.com/saphelp_snc70/helpdata/EN/92/d39a281861405696552d7b5340f81a/content.htm?no_cache=true" },
+    { "titulo": "SAP Help – Opportunistic CD (in EWM) in the Inbound Delivery Process", "url": "https://help.sap.com/docs/SAP_SUPPLY_CHAIN_MANAGEMENT/81fc2f0699e14940918a410a336257af/d349397317d64478aea5e1717d1dee95.html?version=7.0.2" }
+  ],
+  "destaques_s4hana": [
+    "O cross-docking oportunista do EWM funciona no embarcado e no descentralizado.",
+    "Push deployment e pick from goods receipt dependem de planejamento externo (SAP APO no cenário clássico); confira a disponibilidade no seu cenário de S/4HANA.",
+    "Entrada e saída ficam em MATDOC com valor no Universal Journal, sem movimento especial."
+  ]
+}
