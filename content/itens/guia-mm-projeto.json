@@ -1,0 +1,96 @@
+{
+  "id": "guia-mm-projeto",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "MM",
+  "area": "Projeto (MM)",
+  "titulo": "MM no projeto: fit-to-standard, migração de dados mestres e testes integrados",
+  "curto": "MM no projeto",
+  "publicado": "2026-12-25",
+  "nivel": "avançado",
+  "resumo": "Num projeto S/4HANA, o consultor MM passa por três entregas que decidem o sucesso do go-live: os workshops de fit-to-standard (mostrar o padrão e registrar só as lacunas reais), a migração dos dados mestres (fornecedor, material, registro info) na ordem certa e os testes integrados do Procure-to-Pay. Este guia dá o roteiro de cada uma, com o que preparar, a ordem de carga e um plano de teste com números.",
+  "conceitos": [
+    { "termo": "Fit-to-standard", "explicacao": "Workshops da fase Explore do SAP Activate em que o consultor demonstra o processo padrão no sistema e o cliente aponta o que não atende. O que não atende vira requisito delta no backlog; o resto é aceito como padrão." },
+    { "termo": "Requisito delta (gap)", "explicacao": "Necessidade que o padrão não cobre. Pode virar configuração, extensão (desenvolvimento), integração ou mudança de processo. Cada um vai para o backlog com prioridade." },
+    { "termo": "Migration Cockpit", "explicacao": "Ferramenta padrão de migração do S/4HANA (app Migrate Your Data). Usa objetos de migração prontos, carregados por arquivo/tabela de staging ou por transferência direta do ECC." },
+    { "termo": "Objeto de migração", "explicacao": "Pacote de dados com estrutura e pré-requisitos definidos. Ex.: 'Purchasing info record with conditions' exige que o fornecedor já exista; o material também precisa existir antes." },
+    { "termo": "Carga simulada (mock load)", "explicacao": "Ensaio completo de migração num ambiente de teste, repetido 2 ou 3 vezes antes do go-live para medir tempo e corrigir dados." },
+    { "termo": "Teste integrado (ITC/SIT)", "explicacao": "Teste ponta a ponta com todos os módulos: requisição → pedido → entrada → fatura → pagamento, conferindo os lançamentos em FI." }
+  ],
+  "transacoes": [
+    { "codigo": "App Migrate Your Data (LTMC no início do S/4)", "descricao": "Executar objetos de migração" },
+    { "codigo": "LTMOM", "descricao": "Ajustar o modelo de um objeto de migração (campos, regras)" },
+    { "codigo": "BP", "descricao": "Conferir fornecedores migrados" },
+    { "codigo": "MM03 / ME13", "descricao": "Conferir material e registro info migrados" },
+    { "codigo": "ME21N → MIGO → MIRO", "descricao": "Roteiro básico do teste integrado" },
+    { "codigo": "SAP Cloud ALM", "descricao": "Requisitos, casos de teste e defeitos do projeto" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Do workshop ao go-live em MM",
+      "legenda": "Cada fase entrega algo concreto para a seguinte.",
+      "passos": [
+        { "titulo": "Workshop fit-to-standard", "papel": "Consultor MM", "transacao": "Explore" },
+        { "titulo": "Registrar deltas no backlog", "papel": "Consultor MM", "transacao": "Cloud ALM" },
+        { "titulo": "Limpar e preencher modelos de dados", "papel": "Usuário-chave", "transacao": "planilhas" },
+        { "titulo": "Carga simulada na ordem certa", "papel": "Consultor MM", "transacao": "Migrate Your Data" },
+        { "titulo": "Teste integrado do P2P", "papel": "Usuário-chave", "transacao": "ME21N · MIGO · MIRO" }
+      ]
+    },
+    {
+      "tipo": "hierarquia",
+      "titulo": "Ordem de carga dos dados de MM",
+      "legenda": "Um objeto só carrega quando seus pré-requisitos já existem.",
+      "raiz": {
+        "nome": "Estrutura e Customizing", "sub": "empresa, centros, org. de compras",
+        "filhos": [
+          { "nome": "Fornecedor (BP)", "sub": "geral, empresa, compras", "filhos": [ { "nome": "Registro info", "sub": "fornecedor + material", "filhos": [ { "nome": "Pedidos em aberto", "sub": "corte" } ] } ] },
+          { "nome": "Material", "sub": "básico, compras, MRP, contabilidade", "filhos": [ { "nome": "Estoque inicial", "sub": "saldo e valor" } ] }
+        ]
+      }
+    }
+  ],
+  "caso": {
+    "titulo": "Migração de MM numa distribuidora de cosméticos",
+    "contexto": "Escopo: 1.200 fornecedores, 8.500 materiais, 3.100 registros info, estoque de R$ 4,2 milhões em 2 centros. Go-live em 1º de abril.",
+    "passos": [
+      "Fit-to-standard: demonstrar requisição, pedido, liberação e entrada. O cliente pede aprovação em 3 níveis acima de R$ 50 mil: é configuração (estratégia de liberação), não desenvolvimento.",
+      "Delta real: um relatório de comparação de cotações com regra própria vira item de extensão no backlog, prioridade média.",
+      "Limpeza: de 1.200 fornecedores, 340 sem compra há 2 anos ficam fora; carregam-se 860. De 8.500 materiais, 1.900 obsoletos ficam fora.",
+      "Mock 1: fornecedores (860, 12 erros de CNPJ/IE), materiais (6.600, 45 erros de unidade de medida), registros info (3.100, 210 erros porque o material não foi carregado). Corrigir e repetir.",
+      "Estoque inicial: carga por depósito com valor; conferir o total contra o razão do sistema antigo (R$ 4.200.000,00 nos dois lados).",
+      "Teste integrado: 25 cenários (pedido normal, consignação, serviço, devolução, fatura com divergência). Critério de saída: nenhum defeito crítico aberto."
+    ]
+  },
+  "armadilhas": [
+    "Fazer workshop em slide em vez de mostrar o sistema: o cliente aprova o que não viu.",
+    "Tratar todo pedido de mudança como desenvolvimento: muita coisa é configuração ou ajuste de processo.",
+    "Carregar registros info antes de materiais e fornecedores: o objeto exige os dois antes.",
+    "Migrar todos os dados do ECC sem limpar: fornecedores inativos e materiais obsoletos viram problema no S/4HANA.",
+    "Testar só o 'caminho feliz': inclua divergência de preço, entrada parcial e estorno."
+  ],
+  "fixacao": {
+    "pergunta": "Qual a ordem de carga entre fornecedor, material, registro info e estoque inicial, e por quê?",
+    "resposta": "Fornecedor e material primeiro (são independentes entre si), depois o registro info (que exige os dois) e o estoque inicial (que exige o material e os centros). Os pedidos em aberto vêm por último, porque dependem de todos."
+  },
+  "links": [
+    { "id": "base-projeto", "motivo": "Etapa anterior: as fases do SAP Activate." },
+    { "id": "guia-mm-investigar", "motivo": "Na carga simulada e no teste integrado você vai investigar erros." },
+    { "id": "guia-mm-customizing", "motivo": "Muitos deltas do workshop viram configuração." },
+    { "id": "guia-mm-mestre-material", "motivo": "O material é o objeto mais trabalhoso da migração." },
+    { "id": "guia-sd-projeto", "motivo": "O roteiro equivalente em vendas." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Available Migration Objects (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/d3a3eb7caa1842858bf0372e17ad3909/8dd142b479f9481891fa8b3f86648df3.html" },
+    { "titulo": "SAP Help – MM – Purchasing info record with conditions", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/d3a3eb7caa1842858bf0372e17ad3909/fec0958cf12c4c6d970c0185ae45a825.html" },
+    { "titulo": "SAP Help – Migration Objects for SAP S/4HANA (guia 2022)", "url": "https://help.sap.com/doc/69dd0f1ef0034261ab6e617e0b2beb21/2022.latest/en-US/MigrationObjects_OP_EN.pdf" },
+    { "titulo": "SAP Community – Capturing Delta Requirements: A Guide to Fit-to-Standard Workshops", "url": "https://community.sap.com/t5/business-transformation-blog-posts/capturing-delta-requirements-a-guide-to-fit-to-standard-workshops/ba-p/13994533" },
+    { "titulo": "SAP Community – Fit-to-Standard: Inputs and Outputs", "url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/fit-to-standard-inputs-and-outputs/ba-p/13508357" }
+  ],
+  "destaques_s4hana": [
+    "No ECC a migração era LSMW; no S/4HANA a ferramenta padrão é o Migration Cockpit (app Migrate Your Data).",
+    "Fornecedor é Business Partner: o objeto de migração cria o BP e as funções de fornecedor de uma vez.",
+    "Na conversão (brownfield) os dados não são migrados por objeto: o ECC é convertido, e a sincronização cliente/fornecedor → BP (CVI) precisa estar limpa antes."
+  ]
+}

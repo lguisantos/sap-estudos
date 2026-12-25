@@ -1,0 +1,97 @@
+{
+  "id": "guia-ewm-customizing",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "EWM",
+  "area": "Customizing (EWM)",
+  "titulo": "Customizing essencial de EWM: tipos de processo, controle de armazenagem orientado ao processo e ao layout",
+  "curto": "Customizing de EWM",
+  "publicado": "2026-12-25",
+  "nivel": "avançado",
+  "resumo": "Todo fluxo do EWM nasce de uma cadeia de configuração: o tipo de remessa e o item determinam o tipo de processo de depósito; o tipo de processo aponta um processo de armazenagem; e o processo de armazenagem diz por quais etapas a mercadoria passa (descarregar, conferir, desconsolidar, armazenar). O controle de armazenagem orientado ao layout ainda pode inserir uma parada intermediária por causa da planta física. Entender essa cadeia é o mínimo esperado de um consultor EWM. Vale para o EWM embarcado e o descentralizado.",
+  "conceitos": [
+    { "termo": "Tipo de processo de depósito", "explicacao": "Chave (ex.: 1011 Putaway) que define como a tarefa de depósito é criada: tipo de atividade, regra de confirmação, prioridade e o processo de armazenagem. É determinado a partir da remessa (tipo de documento e tipo de item, entre outros)." },
+    { "termo": "Controle de armazenagem orientado ao processo (POSC)", "explicacao": "Agrupa etapas de processo (ex.: UNLO descarregar, IB02 desconsolidar, PUT armazenar) num processo de armazenagem. Funciona só com unidades de depósito (HU)." },
+    { "termo": "Controle de armazenagem orientado ao layout (LOSC)", "explicacao": "Insere posições intermediárias exigidas pela planta física (ponto de identificação, ponto de coleta, esteira). Usa o grupo de armazenagem para achar a posição intermediária." },
+    { "termo": "Ordem de execução", "explicacao": "O EWM roda primeiro o POSC e depois o LOSC verifica se a sequência é possível no layout, ajustando o fluxo se precisar." },
+    { "termo": "Etapa externa de processo", "explicacao": "Etapa definida pelo cliente (ex.: Z-CONF conferência) ligada a uma etapa interna do sistema, usada no processo de armazenagem e no monitor." }
+  ],
+  "transacoes": [
+    { "codigo": "SPRO › EWM › Processos interdepartamentais › Tarefa de depósito › Definir tipos de processo de depósito", "descricao": "Tipos de processo" },
+    { "codigo": "SPRO › EWM › Processos interdepartamentais › Tarefa de depósito › Determinar tipo de processo", "descricao": "Determinação do tipo de processo a partir da remessa" },
+    { "codigo": "SPRO › EWM › Processos interdepartamentais › Controle de armazenagem › Definir controle orientado ao processo", "descricao": "Processo de armazenagem e etapas" },
+    { "codigo": "SPRO › EWM › Processos interdepartamentais › Controle de armazenagem › Definir controle orientado ao layout", "descricao": "Posições intermediárias" },
+    { "codigo": "/SCWM/MON", "descricao": "Ver em que etapa a HU está" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "hierarquia",
+      "titulo": "A cadeia de configuração de um recebimento",
+      "legenda": "De cima para baixo: o que determina o quê.",
+      "raiz": {
+        "nome": "Remessa de entrada", "sub": "tipo de documento e de item",
+        "filhos": [
+          { "nome": "Tipo de processo 1011", "sub": "armazenagem", "filhos": [
+            { "nome": "Processo de armazenagem ZIN1", "sub": "POSC", "filhos": [
+              { "nome": "UNLO → Z-CONF → PUT", "sub": "etapas" }
+            ] }
+          ] },
+          { "nome": "Controle de layout", "sub": "LOSC", "filhos": [ { "nome": "Ponto de identificação", "sub": "posição intermediária" } ] }
+        ]
+      }
+    },
+    {
+      "tipo": "fluxo",
+      "titulo": "Recebimento com conferência (POSC + LOSC)",
+      "legenda": "Cada etapa gera uma tarefa de HU; a seguinte só começa quando a anterior é confirmada.",
+      "passos": [
+        { "titulo": "Descarregar na zona de recebimento", "papel": "Operador de doca", "transacao": "etapa UNLO" },
+        { "titulo": "Conferir na área de conferência", "papel": "Conferente", "transacao": "etapa Z-CONF" },
+        { "titulo": "Passar pelo ponto de identificação", "papel": "Operador de empilhadeira", "transacao": "LOSC" },
+        { "titulo": "Armazenar na posição final", "papel": "Operador de empilhadeira", "transacao": "etapa PUT" }
+      ]
+    }
+  ],
+  "caso": {
+    "titulo": "Incluir conferência obrigatória no recebimento de fornecedores novos",
+    "contexto": "O CD SP01 recebe 120 paletes por dia. Hoje vão direto para a armazenagem (tipo de processo 1010, sem POSC). A qualidade pede conferência de 100% dos paletes de 3 fornecedores novos, cerca de 25 paletes/dia.",
+    "passos": [
+      "Criar a etapa externa Z-CONF ligada à etapa interna de conferência e uma área de conferência com 6 posições.",
+      "Criar o processo de armazenagem ZIN1 com as etapas UNLO → Z-CONF → PUT.",
+      "Copiar o tipo de processo 1010 para 1011 e informar o processo de armazenagem ZIN1.",
+      "Na determinação do tipo de processo, usar um indicador de controle de processo para os 3 fornecedores apontarem para 1011; os demais seguem em 1010.",
+      "No LOSC, a zona de armazenagem alta exige ponto de identificação: o EWM cria a parada intermediária sozinho.",
+      "Teste: receber 1 palete de fornecedor novo e 1 de fornecedor antigo. O primeiro passa por 3 tarefas (descarga, conferência, armazenagem) e o segundo por 1. Conferir no /SCWM/MON."
+    ]
+  },
+  "armadilhas": [
+    "Configurar POSC para produto sem HU: o controle orientado ao processo só trabalha com unidades de depósito.",
+    "Esquecer a determinação: criar o tipo de processo 1011 não basta, a remessa precisa chegar nele.",
+    "Confundir POSC (etapas do processo) com LOSC (paradas exigidas pelo layout).",
+    "Alterar o tipo de processo padrão em vez de copiar: afeta todos os recebimentos e dificulta o upgrade.",
+    "Não testar no monitor: a HU pode ficar parada numa etapa sem ninguém perceber."
+  ],
+  "fixacao": {
+    "pergunta": "Em que ordem o EWM aplica o controle orientado ao processo e o orientado ao layout, e o que cada um faz?",
+    "resposta": "Primeiro o orientado ao processo (etapas do processo de armazenagem, como descarregar, conferir, armazenar). Depois o orientado ao layout verifica se a sequência é possível na planta física e insere posições intermediárias (ponto de identificação, ponto de coleta) quando precisa."
+  },
+  "links": [
+    { "id": "proc-ewm-12-cross-docking", "motivo": "Etapa anterior: cross-docking." },
+    { "id": "guia-ewm-tarefas-ordens", "motivo": "Tarefas e ordens de depósito que essa configuração gera." },
+    { "id": "proc-ewm-01-recebimento", "motivo": "O recebimento é o processo mais configurado com POSC." },
+    { "id": "guia-ewm-estrutura", "motivo": "Tipos de depósito, áreas e posições usados no LOSC." },
+    { "id": "guia-mm-customizing", "motivo": "O customizing essencial no MM." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Storage Control (EWM 9.0)", "url": "https://help.sap.com/saphelp_ewm900/helpdata/en/48/d220690128581de10000000a42189c/content.htm?no_cache=true" },
+    { "titulo": "SAP Help – Process-Oriented Storage Control (EWM 9.0)", "url": "https://help.sap.com/doc/saphelp_ewm900/9.0/en-US/48/d12295fcfe581ce10000000a42189c/content.htm?no_cache=true" },
+    { "titulo": "SAP Help – Layout-Oriented Storage Control (EWM 9.0)", "url": "https://help.sap.com/doc/saphelp_ewm900/9.0/en-US/4d/9929373f25154ee10000000a42189e/content.htm?no_cache=true" },
+    { "titulo": "SAP Support Content – Inbound Process with Storage Control", "url": "https://help.sap.com/docs/SUPPORT_CONTENT/sewm/3354621269.html" },
+    { "titulo": "SAP Help – Storage Group", "url": "https://help.sap.com/docs/SAP_EXTENDED_WAREHOUSE_MANAGEMENT/25cf88dfa94c49e4a440f3f1d752b8a1/99c8cb53ad377114e10000000a174cb4.html?version=7.0.2" }
+  ],
+  "destaques_s4hana": [
+    "A lógica de POSC e LOSC é a mesma no EWM embarcado e no descentralizado; muda só onde fica o Customizing (no mesmo sistema S/4HANA ou num sistema EWM separado).",
+    "As páginas detalhadas da SAP Help são do EWM 9.0; confira a página da sua release do S/4HANA antes de configurar.",
+    "No WM clássico (LE-WM) não existe POSC: o equivalente era a estratégia de entrada e a zona de transferência, bem mais limitadas."
+  ]
+}

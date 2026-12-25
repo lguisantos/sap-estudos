@@ -24,7 +24,7 @@ temas novos quando o mercado trouxer algo relevante.
 - [x] Joule for Developers no ABAP Cloud (2026-10-30)
 - [x] Clean core: níveis A–D e contratos de liberação C0–C3 (2026-11-27)
 - [x] CDS view entities: associações, anotações e controle de acesso (DCL) (2026-12-11)
-- [ ] RAP com draft: ciclo de vida, ações, determinations e side effects
+- [x] RAP com draft: ciclo de vida, ações, determinations e side effects (2026-12-25)
 - [ ] RAP eventos de negócio e integração com SAP Event Mesh
 - [ ] ABAP SQL moderno e performance no HANA (code pushdown, AMDP)
 - [ ] Fiori Elements: anotações UI e Flexible Programming Model
@@ -55,3 +55,11 @@ ondas, reabastecimento, inventário). As 8 etapas "em breve" estão no `trilhas.
 - 2026-12-04: guia-mm-servicos (MM), guia-sd-intercompany (SD), proc-ewm-10-producao (EWM).
 - 2026-12-11: guia-mm-customizing (MM), guia-sd-customizing (SD), proc-ewm-11-devolucoes (EWM).
 - 2026-12-18: guia-mm-investigar (MM), guia-sd-investigar (SD), proc-ewm-12-cross-docking (EWM).
+- 2026-12-25: guia-mm-projeto (MM), guia-sd-projeto (SD), guia-ewm-customizing (EWM).
+
+## Próximos passos (proposta de 2026-12-25)
+As trilhas MM e SD foram concluídas; na EWM faltam guia-ewm-investigar e guia-ewm-projeto.
+A partir de 2027-01-08, as trilhas MM e SD não têm etapa pendente. Proposta para decidir com o Lucas:
+- Nova trilha FI (contas a pagar/receber, razão, fechamento) — conecta com MIRO, VF01 e GR/IR já estudados.
+- Ou aprofundar MM/SD em nível consultor: Material Ledger e custo real, Central Procurement, Credit Management, SD com faturamento avançado (BRF+ e output management).
+- Enquanto não houver decisão, voltar a duas edições semanais (funcional + técnica) nas semanas sem etapa.

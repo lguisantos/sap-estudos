@@ -1,0 +1,94 @@
+{
+  "id": "guia-sd-projeto",
+  "tipo": "guia",
+  "trilha": "funcional",
+  "modulo": "SD",
+  "area": "Projeto (SD)",
+  "titulo": "SD no projeto: fit-to-standard, migração de clientes e preços e testes do Order-to-Cash",
+  "curto": "SD no projeto",
+  "publicado": "2026-12-25",
+  "nivel": "avançado",
+  "resumo": "No projeto, o consultor SD entrega três coisas: workshops de fit-to-standard do Order-to-Cash, a migração de clientes e condições de preço sem perder um centavo e os testes integrados da ordem até o recebimento. Preço é o ponto mais sensível: um registro de condição errado no go-live vira fatura errada no primeiro dia. Este guia dá o roteiro, a ordem de carga e um plano de reconciliação com números.",
+  "conceitos": [
+    { "termo": "Fit-to-standard do O2C", "explicacao": "Demonstração do fluxo padrão (cotação, ordem, remessa, fatura, recebimento) para o cliente apontar o que não atende. O que não atende vira requisito delta." },
+    { "termo": "Objeto Customer", "explicacao": "Objeto de migração de SD que cria o cliente como Business Partner com dados gerais, de empresa e de área de vendas. É pré-requisito das condições de preço." },
+    { "termo": "Condition record for pricing", "explicacao": "Objeto de migração dos registros de condição. Há o modelo geral (qualquer combinação de chaves) e o restrito a preços; os dois exigem cliente e produto já carregados." },
+    { "termo": "Reconciliação de preço", "explicacao": "Comparar o preço calculado no S/4HANA com o do sistema antigo para uma amostra de cliente × material, antes do go-live." },
+    { "termo": "Ordens em aberto", "explicacao": "Ordens e remessas não concluídas no corte. Em geral são recriadas no S/4HANA por objeto de migração ou manualmente, depois de clientes e preços." }
+  ],
+  "transacoes": [
+    { "codigo": "App Migrate Your Data", "descricao": "Carregar clientes, condições e ordens em aberto" },
+    { "codigo": "BP", "descricao": "Conferir o cliente e a área de vendas" },
+    { "codigo": "VK13 / app Manage Prices – Sales", "descricao": "Conferir registros de condição" },
+    { "codigo": "VA01 em simulação", "descricao": "Testar preço calculado por cliente × material" },
+    { "codigo": "VA01 → VL01N → VF01 → F-28", "descricao": "Roteiro do teste integrado do O2C" }
+  ],
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Do workshop ao go-live em SD",
+      "legenda": "Preço tem uma etapa própria de reconciliação.",
+      "passos": [
+        { "titulo": "Workshop fit-to-standard do O2C", "papel": "Consultor SD", "transacao": "Explore" },
+        { "titulo": "Carregar clientes e áreas de vendas", "papel": "Consultor SD", "transacao": "Migrate Your Data" },
+        { "titulo": "Carregar condições de preço", "papel": "Consultor SD", "transacao": "Migrate Your Data" },
+        { "titulo": "Reconciliar preços por amostra", "papel": "Usuário-chave", "transacao": "VA01 simulação" },
+        { "titulo": "Teste integrado do O2C", "papel": "Usuário-chave", "transacao": "VA01 · VL01N · VF01" }
+      ]
+    },
+    {
+      "tipo": "hierarquia",
+      "titulo": "Ordem de carga dos dados de SD",
+      "legenda": "Preço depende de cliente e produto; ordens dependem de tudo.",
+      "raiz": {
+        "nome": "Estrutura e Customizing", "sub": "org. de vendas, canais, setores",
+        "filhos": [
+          { "nome": "Cliente (BP)", "sub": "geral, empresa, vendas", "filhos": [ { "nome": "Condições de preço", "sub": "PR00, descontos", "filhos": [ { "nome": "Ordens em aberto", "sub": "corte" } ] } ] },
+          { "nome": "Produto", "sub": "vem do MM", "filhos": [ { "nome": "Dados de vendas", "sub": "org. de vendas" } ] }
+        ]
+      }
+    }
+  ],
+  "caso": {
+    "titulo": "Migração de SD numa indústria de cosméticos",
+    "contexto": "Escopo: 4.800 clientes ativos, 62.000 registros de condição (preço, desconto por grupo de clientes, frete), 410 ordens em aberto no corte.",
+    "passos": [
+      "Fit-to-standard: o cliente quer bloquear ordem acima do limite de crédito; é padrão (Credit Management), não delta. Delta real: cálculo de comissão de representante com regra própria.",
+      "Carga de clientes: 4.800 BPs, 37 erros (CEP inválido, IE sem dígito). Corrigir na planilha e recarregar só os rejeitados.",
+      "Carga de condições: 62.000 registros; 1.150 rejeitados por material sem dados de vendas na organização 1000. Estender os materiais e recarregar.",
+      "Reconciliação: amostra de 300 combinações cliente × material. 296 batem; 4 diferem em R$ 0,01 por arredondamento da escala. Ajustar a unidade de condição e repetir.",
+      "Ordens em aberto: recriar as 410 depois do preço; conferir valor total (R$ 1.836.400,00) contra o relatório do sistema antigo.",
+      "Teste integrado: 30 cenários (ordem normal, bonificação, devolução, crédito bloqueado, intercompany). Conferir NF-e e lançamento em FI em cada um."
+    ]
+  },
+  "armadilhas": [
+    "Carregar condições antes dos dados de vendas do material: o registro é rejeitado.",
+    "Não reconciliar preço por amostra: o erro aparece na primeira fatura do go-live.",
+    "Migrar registros de condição vencidos: carregue só os válidos na data do corte.",
+    "Esquecer o cliente como BP: dados de contato e funções de parceiro precisam ser mapeados antes da carga.",
+    "Testar faturamento sem olhar a NF-e e o FI: o teste integrado só termina no lançamento contábil."
+  ],
+  "fixacao": {
+    "pergunta": "Por que a reconciliação de preço é uma etapa separada da carga de condições?",
+    "resposta": "Porque a carga só garante que o registro foi gravado; não garante que o procedimento de cálculo chega ao mesmo valor do sistema antigo (sequência de acesso, escala, arredondamento). A reconciliação por amostra de cliente × material compara o preço final."
+  },
+  "links": [
+    { "id": "base-projeto", "motivo": "Etapa anterior: as fases do SAP Activate." },
+    { "id": "guia-sd-investigar", "motivo": "Na carga e no teste você vai usar análise de preço e incompletude." },
+    { "id": "guia-sd-dados-mestres", "motivo": "Cliente como BP e áreas de vendas, base da migração." },
+    { "id": "guia-sd-customizing", "motivo": "Muitos deltas viram configuração." },
+    { "id": "guia-mm-projeto", "motivo": "O roteiro equivalente em compras." }
+  ],
+  "fontes": [
+    { "titulo": "SAP Help – Available Migration Objects (S/4HANA)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/29193bf0ebdd4583930b2176cb993268/8dd142b479f9481891fa8b3f86648df3.html" },
+    { "titulo": "SAP Help – Condition record for pricing in sales (restricted)", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/d3a3eb7caa1842858bf0372e17ad3909/0f38c023cad9479eb00f926fe0b0ef0f.html" },
+    { "titulo": "SAP Help – Pricing condition (purchasing and sales), transferência direta", "url": "https://help.sap.com/docs/SAP_S4HANA_ON-PREMISE/d3a3eb7caa1842858bf0372e17ad3909/ef60ce9a53824f52b530d33158f23fd7.html" },
+    { "titulo": "SAP Help – Migration Objects for SAP S/4HANA (guia 2022)", "url": "https://help.sap.com/doc/69dd0f1ef0034261ab6e617e0b2beb21/2022.latest/en-US/MigrationObjects_OP_EN.pdf" },
+    { "titulo": "SAP Community – Fit-to-Standard: Inputs and Outputs", "url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-sap/fit-to-standard-inputs-and-outputs/ba-p/13508357" }
+  ],
+  "destaques_s4hana": [
+    "Cliente é Business Partner; no ECC eram KNA1/KNVV mantidos na XD01/VD01.",
+    "Condições ficam em PRCD_ELEMENTS nos documentos; os registros de condição continuam nas tabelas Axxx/KONP.",
+    "Crédito usa o SAP Credit Management (FIN-FSCM-CR), não o gerenciamento de crédito clássico do SD: os limites precisam ser migrados para o novo modelo."
+  ]
+}

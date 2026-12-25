@@ -1,0 +1,84 @@
+{
+  "id": "2026-12-25-tecnico-rap-draft",
+  "tipo": "semanal",
+  "trilha": "tecnico",
+  "area": "ABAP Cloud / RAP",
+  "titulo": "RAP com draft: ciclo de vida, ações de draft, total ETag e side effects",
+  "curto": "RAP com draft",
+  "publicado": "2026-12-25",
+  "nivel": "intermediário",
+  "resumo": "Draft é o que permite ao usuário Fiori editar um documento em várias telas, sair e voltar sem perder nada, e só gravar quando estiver tudo válido. No RAP isso é declarado, não programado: 'with draft' no behavior definition, uma tabela de draft, um campo de total ETag e as ações Edit, Activate, Discard, Resume e Prepare. Esta edição mostra o ciclo de vida, um BDEF completo e as novidades recentes (side effects globais e por evento; tabelas CDS como persistência do draft).",
+  "conceitos": [
+    { "termo": "Instância draft x ativa", "explicacao": "A ativa está na tabela persistente. A draft fica numa tabela de draft separada, com os mesmos campos mais administrativos. O usuário trabalha na draft; Activate copia para a ativa e limpa a draft." },
+    { "termo": "Ações de draft", "explicacao": "Edit (cria draft a partir da ativa), Activate (grava), Discard (descarta), Resume (retoma draft expirada) e Prepare (roda validações antes de ativar). São implícitas com 'with draft'; na projeção, declare com 'use action'." },
+    { "termo": "Total ETag", "explicacao": "Campo obrigatório em BO com draft, declarado na entidade lock master. Ao retomar uma draft, o valor é comparado com a ativa: se alguém alterou a ativa nesse meio-tempo, a draft não pode ser retomada." },
+    { "termo": "Determine action e side effects", "explicacao": "Determine action agrupa determinations e validations para rodar sob demanda (ex.: ao sair de um campo). Side effects dizem ao Fiori o que recarregar quando um campo muda." },
+    { "termo": "Prepare", "explicacao": "Ação chamada antes do Activate; validations ligadas a ela mostram os erros ainda na draft." }
+  ],
+  "transacoes": [
+    { "codigo": "ADT (Eclipse)", "descricao": "Criar BDEF, tabela de draft e classe de comportamento" },
+    { "codigo": "Service Binding › Preview", "descricao": "Testar o app Fiori Elements com draft" },
+    { "codigo": "SE16N na tabela de draft", "descricao": "Ver drafts pendentes durante o teste (no ambiente que permitir)" }
+  ],
+  "codigo": {
+    "linguagem": "abap",
+    "titulo": "BDEF managed com draft para pedido de amostra",
+    "conteudo": "managed implementation in class zbp_r_sample_order unique;\nstrict ( 2 );\nwith draft;\n\ndefine behavior for ZR_SampleOrder alias SampleOrder\npersistent table zsample_order\ndraft table zsample_order_d\nlock master\ntotal etag LastChangedAt\nauthorization master ( instance )\netag master LocalLastChangedAt\n{\n  create;\n  update;\n  delete;\n\n  field ( numbering : managed, readonly ) OrderUuid;\n  field ( readonly ) OrderId, Status, LastChangedAt, LocalLastChangedAt;\n  field ( mandatory ) CustomerId;\n\n  determination setOrderId on save { create; }\n  determination setStatusNew on modify { create; }\n  validation validateCustomer on save { create; field CustomerId; }\n  validation validateQuantity on save { create; field Quantity; }\n\n  determine action checkOrder\n  {\n    validation validateCustomer;\n    validation validateQuantity;\n  }\n\n  side effects\n  {\n    field Quantity affects field TotalAmount;\n    determine action checkOrder executed on field CustomerId, field Quantity affects messages;\n  }\n\n  draft action Edit;\n  draft action Activate optimized;\n  draft action Discard;\n  draft action Resume;\n  draft determine action Prepare\n  {\n    validation validateCustomer;\n    validation validateQuantity;\n  }\n\n  mapping for zsample_order corresponding\n  {\n    OrderUuid          = order_uuid;\n    OrderId            = order_id;\n    CustomerId         = customer_id;\n    Quantity           = quantity;\n    TotalAmount        = total_amount;\n    Status             = status;\n    LastChangedAt      = last_changed_at;\n    LocalLastChangedAt = local_last_changed_at;\n  }\n}",
+    "explicacao": "Revise: (1) 'with draft' no topo e 'draft table' na entidade; a tabela de draft é gerada pelo ADT a partir da persistente (quick fix). (2) 'total etag' na entidade lock master, com campo anotado @Semantics.systemDateTime.lastChangedAt: true na CDS para o framework preencher (em unmanaged é você quem preenche). (3) As validations estão em 'on save' e também no Prepare: assim o usuário vê os erros antes do Activate. (4) 'determine action checkOrder' + side effects mostra a mensagem logo ao sair do campo, sem esperar o salvar. (5) Na projeção (ZC_), repita as ações com 'use action Edit; use action Activate; ...' e 'use side effects'. (6) 'Activate optimized' evita rodar de novo determinations já executadas na draft."
+  },
+  "diagramas": [
+    {
+      "tipo": "fluxo",
+      "titulo": "Ciclo de vida de um documento com draft",
+      "legenda": "A ativa só muda no Activate; o resto acontece na draft.",
+      "passos": [
+        { "titulo": "Criar ou Editar: nasce a draft", "papel": "Usuário Fiori", "transacao": "Create / Edit" },
+        { "titulo": "Alterar campos; side effects recarregam", "papel": "Usuário Fiori", "transacao": "PATCH na draft" },
+        { "titulo": "Prepare roda as validações", "papel": "Framework RAP", "transacao": "Prepare" },
+        { "titulo": "Activate grava na tabela ativa", "papel": "Framework RAP", "transacao": "Activate" },
+        { "titulo": "Resume compara o total ETag", "papel": "Framework RAP", "transacao": "Resume" }
+      ]
+    }
+  ],
+  "caso": {
+    "titulo": "App de pedido de amostra para representantes",
+    "contexto": "Representantes criam pedidos de amostra no celular, entre visitas. Um pedido tem cabeçalho e até 20 itens; muitos ficam pela metade e são terminados horas depois.",
+    "passos": [
+      "Criar a tabela zsample_order e a CDS ZR_SampleOrder com LastChangedAt (total ETag) e LocalLastChangedAt (ETag da instância).",
+      "Gerar o BDEF com 'with draft' e a tabela de draft zsample_order_d pelo quick fix do ADT.",
+      "Ligar validateCustomer e validateQuantity ao Prepare e a uma determine action com side effects.",
+      "Teste 1: criar pedido com 3 itens, fechar o app, reabrir 2 h depois: a draft continua lá.",
+      "Teste 2: enquanto a draft está aberta, alterar a ativa por outra sessão; ao retomar a draft expirada, o Resume é recusado pelo total ETag.",
+      "Teste 3: quantidade 0 mostra o erro ao sair do campo, antes de salvar."
+    ]
+  },
+  "armadilhas": [
+    "Esquecer o total ETag: em BO com draft ele é obrigatório e a ativação do BDEF falha.",
+    "Não declarar as ações de draft na projeção: o app Fiori não mostra Editar/Salvar como esperado.",
+    "Colocar lógica pesada em determinations 'on modify': roda a cada campo alterado na draft.",
+    "Achar que draft trava o documento para sempre: a trava exclusiva expira e passa a valer o total ETag."
+  ],
+  "fixacao": {
+    "pergunta": "Para que serve o total ETag num BO com draft e em que momento ele é verificado?",
+    "resposta": "Garante concorrência otimista entre draft e ativa. É verificado quando uma draft expirada é retomada (Resume): se o total ETag da draft for diferente do da ativa, alguém alterou a ativa e a draft não pode ser retomada."
+  },
+  "novidades": [
+    { "titulo": "Side effects globais (RAP 2511)", "resumo": "Side effects definidos sem campo ou entidade de origem, disparados pelo usuário com um atalho de teclado (refresh).", "fonte": "SAP Help – RAP What's New", "url": "https://help.sap.com/docs/abap-cloud/abap-rap/what-s-new" },
+    { "titulo": "Side effects disparados por evento (RAP 2502)", "resumo": "Quando um evento definido é disparado no servidor, os alvos do side effect são recarregados na UI.", "fonte": "SAP Help – RAP What's New", "url": "https://help.sap.com/docs/abap-cloud/abap-rap/what-s-new" },
+    { "titulo": "Novidades de 2026 (2605 e 2608)", "resumo": "Segundo a página What's New: desenvolvimento agêntico, atributos de feature control e CDS table entities como persistência de draft. Releases de ABAP Cloud/BTP; confira a disponibilidade no seu S/4HANA on-premise.", "fonte": "SAP Help – RAP What's New", "url": "https://help.sap.com/docs/abap-cloud/abap-rap/what-s-new" }
+  ],
+  "links": [
+    { "id": "2026-12-11-tecnico-cds-view-entities", "motivo": "Edição técnica anterior: as CDS view entities que o BO usa." },
+    { "id": "2026-11-27-tecnico-clean-core-niveis", "motivo": "RAP com draft é o caminho clean core para apps transacionais." },
+    { "id": "base-fiori", "motivo": "O draft aparece para o usuário no Fiori Elements." },
+    { "id": "base-abap", "motivo": "Fundamentos de ABAP." }
+  ],
+  "fontes": [
+    { "titulo": "ABAP Keyword Documentation – RAP with draft", "url": "https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abenbdl_with_draft.htm" },
+    { "titulo": "SAP Help – RAP: Total ETag", "url": "https://help.sap.com/docs/abap-cloud/abap-rap/total-etag" },
+    { "titulo": "SAP Help – Adding Draft Capabilities to the Managed Business Object", "url": "https://help.sap.com/docs/abap-cloud/abap-rap/adding-draft-capabilities-to-managed-business-object" },
+    { "titulo": "SAP Help – RAP Side Effects", "url": "https://help.sap.com/docs/abap-cloud/abap-rap/side-effects" },
+    { "titulo": "ABAP Keyword Documentation – use, Projection BDEF", "url": "https://help.sap.com/doc/abapdocu_latest_index_htm/latest/en-US/abenbdl_use_projection.htm" },
+    { "titulo": "SAP Help – RAP What's New", "url": "https://help.sap.com/docs/abap-cloud/abap-rap/what-s-new" }
+  ]
+}
